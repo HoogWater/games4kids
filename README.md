@@ -2,7 +2,25 @@
 
 Een app met spelletjes voor kinderen van 3 en 5, voor iPad en iPhone vanaf iOS 12. Werkt zonder internet, dus ook in de auto.
 
-Nu erin: **Puzzel**, **Memory** en **Tekenen**, alle drie ook met eigen foto's.
+Nu erin, 16 spelletjes:
+
+| Spel | Wat doe je |
+| --- | --- |
+| Puzzel, Memory, Tekenen | Ook met eigen foto's |
+| Ballonnen | Knallen: allemaal, op kleur of alleen de grote |
+| Waar is de… | Luister en tik het goede dier aan |
+| Schaduwen, Garage | Sleep naar de juiste vorm of kleur |
+| Doolhof | Rij de auto naar huis, elke keer een nieuw doolhof |
+| Stippen | Van 1 naar 9 tot 16 |
+| Hoort niet bij | Welke van de vier is anders? |
+| Letters | Hoofdletters en eigen namen overtrekken |
+| Autobingo | Tik aan wat je buiten ziet; de kaart blijft bewaard |
+| Muziek | Xylofoon en trommels, met opnemen |
+| Vier op een rij | Samen of tegen de app |
+| Wie is dit? | Een foto komt luikje voor luikje tevoorschijn |
+| Gek gezicht | Hoeden, brillen en snorren op een foto |
+
+Namen voor Letters vul je in op de ouderpagina. Ze blijven op het apparaat.
 
 ## Online zetten (één keer)
 
@@ -49,6 +67,12 @@ node gereedschap/bouw.js --bekijk
 | Plaatje laten kiezen (foto's en platen) | `Kit.toonPlaten(el, (src) => { })` |
 | Alle eigen foto's | `Kit.album.lijst('foto')` |
 | Knop met icoon | `Kit.knop('rond groen', 'Label', Kit.icoon('vink'), bijTik)` |
+| Beginscherm met grote tegels en terugknop | `Kit.keuzes(tegels, bijTerug)` |
+| Bolletjes voor de voortgang | `const vul = Kit.voortgang(8); vul(3)` |
+| Dingen naar een doel slepen | `Kit.sleepspel(veld, dingen, doelen, bijRaak)` |
+| Vakjes netjes verdelen | `Kit.raster(aantal, b, h, max)` |
+| Kant-en-klare plaatjes met naam | `Kit.dingen`, `Kit.ding('koe')` |
+| Iets onthouden | `Kit.onthoud('mijnspel', waarde)` |
 | Lijst door elkaar | `Kit.schud(lijst)` |
 
 ### Let op iOS 12

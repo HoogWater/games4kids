@@ -24,7 +24,7 @@
     display: flex;
   }
   /* margin: auto centreert, maar laat bij veel spelletjes alles bereikbaar */
-  .rijen { margin: auto; display: flex; flex-wrap: wrap; justify-content: center; }
+  .rijen { margin: auto; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; }
   /* Elk spel is een verkeersbord op een paal */
   .bord {
     position: relative;
@@ -66,7 +66,8 @@
     border-radius: 8px;
     background: #fff;
     text-align: center;
-    font-size: 19px;
+    font-size: 17px;
+    white-space: nowrap;
   }
   .bord:active .plaatje { transform: rotate(-3deg) scale(0.97); }
 
@@ -80,6 +81,7 @@
   @media (max-width: 360px) {
     .bord { width: 126px; margin: 0 8px; }
     .plaatje { height: 126px; }
+    .naam { margin: 6px 0 0; font-size: 16px; }
   }
 
   .berm, .weg { position: absolute; left: 0; right: 0; }
@@ -140,6 +142,7 @@
   @media (max-height: 420px) {
     .borden { bottom: calc(66px + var(--onder)); }
     .bord { width: 116px; padding-bottom: 14px; }
+    .naam { margin: 6px 0 0; font-size: 15px; }
     .plaatje { height: 116px; }
     .berm { bottom: calc(46px + var(--onder)); height: 32px; }
     .weg { height: calc(52px + var(--onder)); }

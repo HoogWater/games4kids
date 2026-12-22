@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Doolhof</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="../../kit/kit.css">
+<style>
+  :root { --vloer: #a9d67e; }
+  #spel { touch-action: none; }
+  #hof { position: absolute; pointer-events: none; }
+  .ding { transition: transform 0.09s linear; }
+  .ding img { transition: transform 0.12s; }
+</style>
+</head>
+<body>
+<div class="balk"></div>
+<div class="veld">
+  <div class="vol" id="spel"><canvas id="hof"></canvas></div>
+</div>
+
+<script src="../../kit/kit.js"></script>
+<script>
+  const spel = document.getElementById('spel');
+  const hof = document.getElementById('hof');
+  // Vakjes langs de korte kant van het scherm; de lange kant vult zich vanzelf.
+  const NIVEAUS = [4, 6, 9];
+  const RICHTING = { r: [1, 0], l: [-1, 0], o: [0, 1], b: [0, -1] };
+  const TERUG = { r: 'l', l: 'r', o: 'b', b: 'o' };
+
+  let d = null; // doolhof: { k, r, open[y][x] = 'rlob', x, y, spoor }
+  let maat, auto, huis, sleept = null, klaar = false;
+
+  function stop() {
+    d = null;
+    if (auto) auto.remove();
+    if (huis) huis.remove();
+  }
+
+  function begin(niveau) {
+    stop();
+    const B = spel.clientWidth, H = spel.clientHeight, kort = NIVEAUS[niveau];
+    const lang = Math.min(kort * 2, Math.max(kort, Math.floor(Math.max(B, H) / (Math.min(B, H) / kort))));
+    d = maakDoolhof(B > H ? lang : kort, B > H ? kort : lang);
+    d.niveau = niveau;
+    klaar = false;
+    sleept = null;
+    huis = Kit.maak('div', 'ding', '<img src="' + Kit.ding('huis').src + '" alt="Huis">');
+    auto = Kit.maak('div', 'ding', '<img src="' + Kit.ding('auto').src + '" alt="Auto">');
+    spel.appendChild(huis);
+    spel.appendChild(auto);
+    teken();
+  }
+
+  // Graaft gangen vanaf linksboven tot elk vakje bereikbaar is.
+  function maakDoolhof(k, r) {
+    const open = [];
+    for (let y = 0; y < r; y++) open.push(new Array(k).fill(''));
+    const gezien = { '0,0': true }, pad = [[0, 0]];
+    while (pad.length) {
+      const hier = pad[pad.length - 1], x = hier[0], y = hier[1];
+      const kan = Object.keys(RICHTING).filter((q) => {
+        const nx = x + RICHTING[q][0], ny = y + RICHTING[q][1];
+        return nx >= 0 && ny >= 0 && nx < k && ny < r && !gezien[nx + ',' + ny];
+      });
+      if (!kan.length) { pad.pop(); continue; }
+      const q = kan[Math.floor(Math.random() * kan.length)];
+      const nx = x + RICHTING[q][0], ny = y + RICHTING[q][1];
+      open[y][x] += q;
+      open[ny][nx] += TERUG[q];
+      gezien[nx + ',' + ny] = true;
+      pad.push([nx, ny]);
+    }
+    return { k: k, r: r, open: open, x: 0, y: 0, spoor: [[0, 0]] };
+  }
+
+  function teken() {
+    const B = spel.clientWidth, H = spel.clientHeight;
+    const v = Math.floor(Math.min((B - 20) / d.k, (H - 20) / d.r));
+    maat = { v: v, x: Math.round((B - v * d.k) / 2), y: Math.round((H - v * d.r) / 2) };
+    const dpr = Math.min(2, window.devicePixelRatio || 1), rand = 8;
+    hof.width = (v * d.k + rand * 2) * dpr;
+    hof.height = (v * d.r + rand * 2) * dpr;
+    hof.style.width = v * d.k + rand * 2 + 'px';
+    hof.style.height = v * d.r + rand * 2 + 'px';
+    hof.style.left = maat.x - rand + 'px';
+    hof.style.top = maat.y - rand + 'px';
+    const c = hof.getContext('2d');
+    c.scale(dpr, dpr);
+    c.translate(rand, rand);
+    c.fillStyle = '#6b7680';
+    c.fillRect(0, 0, v * d.k, v * d.r);
+    // Spoor waar de auto al was
+    c.lineCap = c.lineJoin = 'round';
+    c.strokeStyle = '#ffc629';
+    c.lineWidth = Math.max(4, v * 0.1);
+    c.setLineDash([v * 0.16, v * 0.24]);
+    c.beginPath();
+    d.spoor.forEach((p) => c.lineTo((p[0] + 0.5) * v, (p[1] + 0.5) * v));
+    c.stroke();
+    c.setLineDash([]);
+    c.strokeStyle = '#2f7a3b';
+    c.lineWidth = Math.max(6, Math.min(13, v * 0.15));
+    c.beginPath();
+    for (let y = 0; y < d.r; y++) {
+      for (let x = 0; x < d.k; x++) {
+        if (d.open[y][x].indexOf('r') < 0) { c.moveTo((x + 1) * v, y * v); c.lineTo((x + 1) * v, (y + 1) * v); }
+        if (d.open[y][x].indexOf('o') < 0) { c.moveTo(x * v, (y + 1) * v); c.lineTo((x + 1) * v, (y + 1) * v); }
+      }
+    }
+    c.rect(0, 0, v * d.k, v * d.r);
+    c.stroke();
+    zet(huis, d.k - 1, d.r - 1, 0.78);
+    zet(auto, d.x, d.y, 0.78);
+  }
+
+  function zet(el, x, y, deel) {
+    const m = maat.v * deel;
+    el.style.width = el.style.height = m + 'px';
+    el.style.transform = 'translate3d(' + (maat.x + (x + 0.5) * maat.v - m / 2) + 'px,' + (maat.y + (y + 0.5) * maat.v - m / 2) + 'px,0)';
+  }
+
+  function rij(q) {
+    if (d.open[d.y][d.x].indexOf(q) < 0) return false;
+    d.x += RICHTING[q][0];
+    d.y += RICHTING[q][1];
+    const s = d.spoor, vorig = s[s.length - 2];
+    if (vorig && vorig[0] === d.x && vorig[1] === d.y) s.pop(); // teruggereden
+    else s.push([d.x, d.y]);
+    auto.firstChild.style.transform = { r: 'none', l: 'scaleX(-1)', o: 'rotate(90deg)', b: 'rotate(-90deg)' }[q];
+    return true;
+  }
+
+  // De auto rijdt naar de vinger toe zolang er geen heg tussen zit.
+  function volg(p) {
+    if (!d || klaar) return;
+    let gereden = false;
+    for (let i = 0; i < 40; i++) {
+      const dx = (p.x - maat.x) / maat.v - 0.5 - d.x, dy = (p.y - maat.y) / maat.v - 0.5 - d.y;
+      const h = dx > 0 ? 'r' : 'l', v = dy > 0 ? 'o' : 'b';
+      const wil = (Math.abs(dx) > Math.abs(dy) ? [[h, dx], [v, dy]] : [[v, dy], [h, dx]]).filter((q) => Math.abs(q[1]) > 0.6);
+      if (!wil.some((q) => rij(q[0]))) break;
+      gereden = true;
+    }
+    if (!gereden) return;
+    teken();
+    if (d.x === d.k - 1 && d.y === d.r - 1) {
+      klaar = true;
+      Kit.geluid.toeter();
+      const niveau = d.niveau, deze = d;
+      setTimeout(() => { if (d === deze) Kit.feest(() => begin(niveau)); }, 500);
+    }
+  }
+
+  Kit.slepen(spel, {
+    begin: (p) => {
+      if (!d || sleept !== null) return;
+      const ax = maat.x + (d.x + 0.5) * maat.v, ay = maat.y + (d.y + 0.5) * maat.v;
+      if (Math.max(Math.abs(p.x - ax), Math.abs(p.y - ay)) > Math.max(44, maat.v * 0.9)) return;
+      sleept = p.id;
+    },
+    beweeg: (p) => { if (p.id === sleept) volg(p); },
+    einde: (p) => { if (p.id === sleept) sleept = null; }
+  });
+  Kit.bijDraaien(() => { if (d) teken(); });
+
+  const plaat = (n) => {
+    let s = '';
+    for (let i = 0; i < n * n; i++) s += '<i style="width:' + 96 / n + 'px;height:' + 96 / n + 'px;border:2px solid #fff"></i>';
+    return '<span class="rijtje" style="width:96px">' + s + '</span>';
+  };
+  Kit.keuzes(NIVEAUS.map((n, i) => ({
+    label: ['Makkelijk', 'Gewoon', 'Moeilijk'][i], kleur: ['#00875a', '#1565a9', '#d9431f'][i], html: plaat([2, 4, 6][i]), doe: () => begin(i)
+  })), stop);
+</script>
+</body>
+</html>

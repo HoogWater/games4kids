@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Muziek</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="../../kit/kit.css">
+<style>
+  :root { --vloer: #e3d6f3; }
+  #spel { touch-action: none; }
+  .staaf, .trom { position: absolute; pointer-events: none; transition: transform 0.12s; }
+  .staaf { border-radius: 14px; box-shadow: 0 5px 0 rgba(23, 50, 77, 0.25); }
+  .staaf::before, .staaf::after { content: ""; position: absolute; left: 50%; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #fff; }
+  .staaf::before { top: 12px; }
+  .staaf::after { bottom: 12px; }
+  .trom { border-radius: 50%; border: 10px solid; background: #fffdf6; box-shadow: 0 5px 0 rgba(23, 50, 77, 0.25); }
+  .aan { transform: scale(0.94); -webkit-filter: brightness(1.25); filter: brightness(1.25); }
+  .neemt-op { background: var(--rood); box-shadow: 0 0 0 3px var(--rood); animation: klop 1s infinite; }
+  @keyframes klop { 50% { opacity: 0.6; } }
+</style>
+</head>
+<body>
+<div class="balk"></div>
+<div class="veld">
+  <div class="vol" id="spel"></div>
+</div>
+
+<script src="../../kit/kit.js"></script>
+<script>
+  const spel = document.getElementById('spel');
+  const NOTEN = [
+    [523.25, '#d9431f'], [587.33, '#f58220'], [659.25, '#ffc629'], [698.46, '#3fa34d'],
+    [783.99, '#1f8fd1'], [880, '#1b4f9c'], [987.77, '#7a4fb5'], [1046.5, '#e8637a']
+  ];
+  const TROMMELS = [
+    ['#d9431f', () => Kit.geluid.bons(150, 0.9)],
+    ['#1565a9', () => { Kit.geluid.ruis(0, 0.18, 1900, 0.8); Kit.geluid.bons(220, 0.25); }],
+    ['#00875a', () => Kit.geluid.bons(330, 0.6)],
+    ['#ffc629', () => Kit.geluid.ruis(0, 0.35, 7500, 0.7)]
+  ];
+  const MAX = 60000; // langste opname, in milliseconden
+
+  const dingen = NOTEN.map((n) => ({
+    el: Kit.maak('div', 'staaf'), kleur: n[1],
+    speel: () => { Kit.geluid.toon(n[0], 0, 1.1, 'triangle', 0.32); Kit.geluid.toon(n[0] * 4, 0, 0.12, 'sine', 0.05); }
+  })).concat(TROMMELS.map((t) => ({ el: Kit.maak('div', 'trom'), kleur: t[0], speel: t[1], rond: true })));
+  dingen.forEach((d) => {
+    d.el.style[d.rond ? 'borderColor' : 'background'] = d.kleur;
+    spel.appendChild(d.el);
+  });
+
+  function schik() {
+    const B = spel.clientWidth, H = spel.clientHeight, m = 10, hs = H * 0.62;
+    const b = Math.min(120, (B - m) / 8);
+    const x0 = (B - b * 8) / 2;
+    const t = Math.min((B - m) / 4, H - hs - m, 210);
+    const tx = (B - t * 4) / 2;
+    dingen.forEach((d, i) => {
+      if (d.rond) {
+        d.r = { x: tx + (i - 8) * t + 5, y: hs + (H - hs - t) / 2 + 2, b: t - 10, h: t - 10 };
+      } else {
+        const korter = i * hs * 0.045;
+        d.r = { x: x0 + i * b + 4, y: 8 + korter / 2, b: b - 8, h: hs - 22 - korter };
+      }
+      d.el.style.left = d.r.x + 'px';
+      d.el.style.top = d.r.y + 'px';
+      d.el.style.width = d.r.b + 'px';
+      d.el.style.height = d.r.h + 'px';
+    });
+  }
+
+  function sla(d) {
+    d.speel();
+    d.el.classList.add('aan');
+    setTimeout(() => d.el.classList.remove('aan'), 130);
+  }
+
+  /* ---- Opnemen en afspelen ---- */
+  let opname = [], begonnen = 0, stand = 'stil', klokken = [];
+  const balk = document.querySelector('.balk');
+  const opneem = Kit.knop('rond', 'Opnemen', Kit.icoon('opneem'), () => {
+    if (stand === 'opnemen') return naar('stil');
+    naar('stil');
+    opname = [];
+    begonnen = Date.now();
+    naar('opnemen');
+    klokken.push(setTimeout(() => naar('stil'), MAX));
+  });
+  const speel = Kit.knop('rond groen', 'Afspelen', Kit.icoon('speel'), () => {
+    if (stand === 'spelen') return naar('stil');
+    naar('stil');
+    naar('spelen');
+    const eerste = opname[0].t;
+    opname.forEach((o) => klokken.push(setTimeout(() => sla(dingen[o.i]), o.t - eerste + 200)));
+    klokken.push(setTimeout(() => naar('stil'), opname[opname.length - 1].t - eerste + 900));
+  });
+  balk.appendChild(opneem);
+  balk.appendChild(speel);
+
+  function naar(s) {
+    klokken.forEach(clearTimeout);
+    klokken = [];
+    stand = s;
+    opneem.classList.toggle('neemt-op', s === 'opnemen');
+    opneem.innerHTML = Kit.icoon(s === 'opnemen' ? 'stop' : 'opneem');
+    speel.innerHTML = Kit.icoon(s === 'spelen' ? 'stop' : 'speel');
+    speel.disabled = s === 'opnemen' || !opname.length;
+  }
+  naar('stil');
+
+  /* ---- Spelen: tikken of over de staven glijden ---- */
+  const onder = {};
+  function raak(p) {
+    const d = dingen.filter((q) => p.x >= q.r.x - 4 && p.x <= q.r.x + q.r.b + 4 && p.y >= q.r.y && p.y <= q.r.y + q.r.h)[0];
+    if (d === onder[p.id]) return;
+    onder[p.id] = d;
+    if (!d) return;
+    sla(d);
+    if (stand === 'opnemen') opname.push({ t: Date.now() - begonnen, i: dingen.indexOf(d) });
+  }
+  Kit.slepen(spel, { begin: raak, beweeg: raak, einde: (p) => { delete onder[p.id]; } });
+  Kit.bijDraaien(schik);
+  schik();
+</script>
+</body>
+</html>

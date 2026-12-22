@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Letters</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="../../kit/kit.css">
+<style>
+  :root { --vloer: #d5e6f4; }
+  #vel { position: absolute; background: #fffdf6; border-radius: 14px; box-shadow: 0 4px 0 rgba(23, 50, 77, 0.2); touch-action: none; }
+  #vel svg { display: block; width: 100%; height: 100%; pointer-events: none; }
+  #woord { position: absolute; top: 6px; left: 0; right: 0; height: 44px; line-height: 44px; font-size: 34px; text-align: center; letter-spacing: 0.12em; color: #93a9bb; }
+  #woord b { color: var(--groen); font-weight: inherit; }
+  #woord u { color: var(--rood); text-decoration: none; }
+  .start { animation: klop 0.9s infinite; }
+  @keyframes klop { 50% { opacity: 0.4; } }
+  .tegel.naam, .tegel.letter, .tegel.breek { border-radius: 16px; }
+  .tegel.naam { width: auto; min-width: 150px; height: 74px; margin: 7px; padding: 0 22px; border-width: 5px; font-size: 32px; }
+  .tegel.letter { width: 66px; height: 66px; margin: 6px; border-width: 4px; border-radius: 16px; font-size: 32px; }
+  .tegel.breek { width: 100%; height: 0; margin: 4px 0; border: 0; box-shadow: none; visibility: hidden; }
+</style>
+</head>
+<body>
+<div class="balk"></div>
+<div class="veld">
+  <div class="vol" id="spel"><div id="woord"></div><div id="vel"></div></div>
+</div>
+
+<script src="../../kit/kit.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  // Streken per hoofdletter, in schrijfvolgorde, op een vakje van 100 × 140.
+  const ROND = 'M50 10C5 10 5 130 50 130S95 10 50 10';
+  const LETTERS = {
+    A: ['M50 10L15 130', 'M50 10L85 130', 'M28 88H72'],
+    B: ['M20 10V130', 'M20 10H50C85 10 85 68 50 68H20', 'M20 68H55C92 68 92 130 55 130H20'],
+    C: ['M82 32C70 4 18 4 18 70S70 136 82 108'],
+    D: ['M20 10V130', 'M20 10H42C100 10 100 130 42 130H20'],
+    E: ['M20 10V130', 'M20 10H80', 'M20 70H70', 'M20 130H80'],
+    F: ['M20 10V130', 'M20 10H80', 'M20 70H70'],
+    G: ['M82 32C70 4 18 4 18 70S82 144 82 78H54'],
+    H: ['M20 10V130', 'M80 10V130', 'M20 70H80'],
+    I: ['M50 10V130'],
+    J: ['M68 10V95C68 140 22 140 22 98'],
+    K: ['M20 10V130', 'M80 10L20 74', 'M38 56L82 130'],
+    L: ['M22 10V130H80'],
+    M: ['M15 130V10L50 80L85 10V130'],
+    N: ['M20 130V10L80 130V10'],
+    O: [ROND],
+    P: ['M20 10V130', 'M20 10H50C88 10 88 74 50 74H20'],
+    Q: [ROND, 'M58 98L86 132'],
+    R: ['M20 10V130', 'M20 10H50C88 10 88 74 50 74H20', 'M46 74L82 130'],
+    S: ['M80 30C70 2 20 4 20 40S80 66 80 100S24 142 18 108'],
+    T: ['M50 10V130', 'M15 10H85'],
+    U: ['M20 10V88C20 144 80 144 80 88V10'],
+    V: ['M15 10L50 130L85 10'],
+    W: ['M10 10L30 130L50 40L70 130L90 10'],
+    X: ['M18 10L82 130', 'M82 10L18 130'],
+    Y: ['M18 10L50 70', 'M82 10L50 70V130'],
+    Z: ['M18 10H82L18 130H82']
+  };
+  const RUIM = 21; // zo ver mag een vinger naast de lijn zitten
+  const NS = 'http://www.w3.org/2000/svg';
+
+  let woord = null, plek = 0; // woord als lijst letters
+  let streken = [], nu = 0, vinger = null, laatst = null, klok, start;
+
+  // Zet é om in E en gooit alles weg wat geen letter is.
+  const schoon = (tekst) => tekst.normalize('NFD').toUpperCase().split('').filter((l) => LETTERS[l]);
+
+  function stop() {
+    clearTimeout(klok);
+    woord = null;
+    streken = [];
+    $('vel').innerHTML = '';
+    $('woord').innerHTML = '';
+  }
+
+  function begin(letters, uitspraak) {
+    stop();
+    woord = letters;
+    woord.uitspraak = uitspraak;
+    plek = 0;
+    nieuweLetter();
+  }
+
+  function nieuweLetter() {
+    $('woord').innerHTML = woord.length < 2 ? '' : woord.map((l, i) =>
+      i < plek ? '<b>' + l + '</b>' : i === plek ? '<u>' + l + '</u>' : l).join('');
+    $('vel').innerHTML = '';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '-12 -12 124 164');
+    $('vel').appendChild(svg);
+    const pad = (d, kleur, dikte) => {
+      const p = document.createElementNS(NS, 'path');
+      const eig = { d: d, fill: 'none', stroke: kleur, 'stroke-width': dikte, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
+      Object.keys(eig).forEach((k) => p.setAttribute(k, eig[k]));
+      svg.appendChild(p);
+      return p;
+    };
+    const vorm = LETTERS[woord[plek]];
+    vorm.forEach((d) => pad(d, '#dbe5ec', 22));
+    streken = vorm.map((d) => {
+      const lijn = pad(d, '#fff', 2);
+      lijn.setAttribute('stroke-dasharray', '1 6');
+      const el = pad(d, '#1565a9', 18);
+      const lengte = el.getTotalLength(), punten = [];
+      for (let l = 0; l <= lengte; l += 3) punten.push(el.getPointAtLength(l));
+      punten.push(el.getPointAtLength(lengte));
+      return { el: el, lengte: lengte, punten: punten, tot: 0 };
+    });
+    start = document.createElementNS(NS, 'circle');
+    start.setAttribute('r', 9);
+    start.setAttribute('fill', '#d9431f');
+    start.setAttribute('class', 'start');
+    svg.appendChild(start);
+    nu = 0;
+    vinger = null;
+    streken.forEach(toonStreek);
+    schik();
+    Kit.zeg(woord[plek].toLowerCase());
+  }
+
+  function toonStreek(s) {
+    const deel = s.lengte * s.tot / (s.punten.length - 1);
+    s.el.style.visibility = s.tot ? 'visible' : 'hidden';
+    s.el.setAttribute('stroke-dasharray', deel + ' ' + (s.lengte + 40));
+    if (s === streken[nu]) {
+      start.setAttribute('cx', s.punten[s.tot].x);
+      start.setAttribute('cy', s.punten[s.tot].y);
+    }
+  }
+
+  function opPapier(p) {
+    const f = 124 / $('vel').clientWidth;
+    return { x: p.x * f - 12, y: p.y * f - 12 };
+  }
+
+  // Schuift de lijn op zolang de vinger dicht bij het volgende stukje is.
+  function trek(q) {
+    const s = streken[nu];
+    if (!s) return;
+    let ver = s.tot;
+    for (let i = s.tot + 1; i <= Math.min(s.tot + 7, s.punten.length - 1); i++) {
+      if (Math.hypot(q.x - s.punten[i].x, q.y - s.punten[i].y) < RUIM) ver = i;
+    }
+    if (ver === s.tot) return;
+    s.tot = ver;
+    if (s.tot === s.punten.length - 1) {
+      vinger = null;
+      nu++;
+      Kit.geluid.goed();
+      if (streken[nu]) toonStreek(streken[nu]);
+      else letterKlaar();
+    }
+    toonStreek(s);
+  }
+
+  function letterKlaar() {
+    start.setAttribute('visibility', 'hidden');
+    plek++;
+    klok = setTimeout(() => {
+      if (plek < woord.length) return nieuweLetter();
+      $('woord').innerHTML = woord.length < 2 ? '' : '<b>' + woord.join('') + '</b>';
+      if (woord.length > 1) Kit.zeg(woord.uitspraak);
+      const w = woord;
+      Kit.feest(() => {
+        if (w.length > 1) return begin(w, w.uitspraak);
+        const abc = Object.keys(LETTERS);
+        begin([abc[(abc.indexOf(w[0]) + 1) % abc.length]]);
+      });
+    }, 1000);
+  }
+
+  Kit.slepen($('vel'), {
+    begin: (p) => {
+      const s = streken[nu], q = opPapier(p);
+      if (!s || vinger !== null) return;
+      if (Math.hypot(q.x - s.punten[s.tot].x, q.y - s.punten[s.tot].y) > RUIM * 1.5) return;
+      vinger = p.id;
+      laatst = q;
+      trek(q);
+    },
+    beweeg: (p) => {
+      if (p.id !== vinger) return;
+      const q = opPapier(p);
+      const n = Math.ceil(Math.hypot(q.x - laatst.x, q.y - laatst.y) / 5);
+      for (let i = 1; i <= n && vinger !== null; i++) {
+        trek({ x: laatst.x + (q.x - laatst.x) * i / n, y: laatst.y + (q.y - laatst.y) * i / n });
+      }
+      laatst = q;
+    },
+    einde: (p) => { if (p.id === vinger) vinger = null; }
+  });
+
+  function schik() {
+    const boven = woord && woord.length > 1 ? 54 : 8;
+    const B = $('spel').clientWidth - 16, H = $('spel').clientHeight - boven - 12;
+    const b = Math.min(B, H * 124 / 164), h = b * 164 / 124;
+    const st = $('vel').style;
+    st.width = b + 'px';
+    st.height = h + 'px';
+    st.left = 8 + (B - b) / 2 + 'px';
+    st.top = boven + (H - h) / 2 + 'px';
+  }
+  Kit.bijDraaien(schik);
+
+  const KLEUREN = ['#1565a9', '#00875a', '#d9431f', '#7a4fb5', '#8a5a36'];
+  const tegels = [];
+  Kit.woorden.lijst().forEach((w, i) => {
+    const letters = schoon(w).slice(0, 14);
+    if (!letters.length) return;
+    tegels.push({ label: w, klas: 'naam', kleur: KLEUREN[(i + 2) % 5], html: letters.join(''), doe: () => begin(letters, w) });
+  });
+  if (tegels.length) tegels.push({ label: '', klas: 'breek', html: '', doe: () => {} });
+  Object.keys(LETTERS).forEach((l, i) => tegels.push({ label: l, klas: 'letter', kleur: KLEUREN[i % 5], html: l, doe: () => begin([l]) }));
+  Kit.keuzes(tegels, stop);
+</script>
+</body>
+</html>

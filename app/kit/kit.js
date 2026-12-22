@@ -24,6 +24,12 @@
     draai: '<path d="M4 12a8 8 0 1 0 2.600-5.900M4 3v5h5"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     vink: '<path d="m4 13 5 5L20 6"/>',
+    geluid: '<path d="M4 9.500v5h3.500L12 19V5L7.500 9.500zM15.500 9a4.500 4.500 0 0 1 0 6M18 6a8.500 8.500 0 0 1 0 12"/>',
+    min: '<path d="M5 12h14"/>',
+    speel: '<path d="M7 4.500v15l12-7.500z" fill="currentColor"/>',
+    stop: '<path d="M7 7h10v10H7z" fill="currentColor"/>',
+    opneem: '<circle cx="12" cy="12" r="6.500" fill="currentColor"/>',
+    oog: '<path d="M2.500 12Q12 1.500 21.500 12 12 22.500 2.500 12z"/><circle cx="12" cy="12" r="2.500" fill="currentColor"/>',
     terug: '<path d="M20 12H4M11 5l-7 7 7 7"/>'
   };
   Kit.icoon = (naam) =>
@@ -80,6 +86,47 @@
     });
   };
 
+  // Verdeelt n vierkante vakjes zo groot mogelijk over b × h. plek(i) geeft het midden.
+  Kit.raster = function (n, b, h, max) {
+    let maat = 0, kol = 1;
+    for (let k = 1; k <= n; k++) {
+      const m = Math.min(b / k, h / Math.ceil(n / k), max || 1e4);
+      if (m > maat + 0.5) { maat = m; kol = k; }
+    }
+    const rij = Math.ceil(n / kol);
+    return {
+      maat: maat,
+      plek: (i) => {
+        const r = Math.floor(i / kol);
+        const inRij = r === rij - 1 ? n - kol * r : kol;
+        return { x: b / 2 + ((i % kol) - (inRij - 1) / 2) * maat, y: h / 2 + (r - (rij - 1) / 2) * maat };
+      }
+    };
+  };
+
+  /* ---------- Plaatjes van dingen ---------- */
+
+  // lid + naam voor Kit.zeg; bestand is app/plaatjes/<id>.svg
+  Kit.dingen = [
+    ['kat', 'de', 'kat', 'dier'], ['hond', 'de', 'hond', 'dier'], ['koe', 'de', 'koe', 'dier'],
+    ['varken', 'het', 'varken', 'dier'], ['kikker', 'de', 'kikker', 'dier'], ['beer', 'de', 'beer', 'dier'],
+    ['konijn', 'het', 'konijn', 'dier'], ['leeuw', 'de', 'leeuw', 'dier'], ['uil', 'de', 'uil', 'dier'],
+    ['pinguin', 'de', 'pinguïn', 'dier'], ['schaap', 'het', 'schaap', 'dier'], ['vogel', 'de', 'vogel', 'dier'],
+    ['auto', 'de', 'rode auto', 'voertuig'], ['geleauto', 'de', 'gele auto', 'voertuig'], ['bus', 'de', 'bus', 'voertuig'],
+    ['vrachtwagen', 'de', 'vrachtwagen', 'voertuig'], ['trein', 'de', 'trein', 'voertuig'],
+    ['vliegtuig', 'het', 'vliegtuig', 'voertuig'], ['boot', 'de', 'boot', 'voertuig'],
+    ['tractor', 'de', 'tractor', 'voertuig'], ['fiets', 'de', 'fiets', 'voertuig'], ['motor', 'de', 'motor', 'voertuig'],
+    ['appel', 'de', 'appel', 'fruit'], ['banaan', 'de', 'banaan', 'fruit'], ['peer', 'de', 'peer', 'fruit'],
+    ['aardbei', 'de', 'aardbei', 'fruit'], ['druiven', 'de', 'druiven', 'fruit'], ['sinaasappel', 'de', 'sinaasappel', 'fruit'],
+    ['sok', 'de', 'sok', 'kleren'], ['muts', 'de', 'muts', 'kleren'], ['trui', 'de', 'trui', 'kleren'], ['broek', 'de', 'broek', 'kleren'],
+    ['molen', 'de', 'molen', 'onderweg'], ['windmolen', 'de', 'windmolen', 'onderweg'], ['brug', 'de', 'brug', 'onderweg'],
+    ['kerk', 'de', 'kerk', 'onderweg'], ['stoplicht', 'het', 'stoplicht', 'onderweg'], ['bord', 'het', 'verkeersbord', 'onderweg'],
+    ['tankstation', 'het', 'tankstation', 'onderweg'], ['boom', 'de', 'boom', 'onderweg'], ['huis', 'het', 'huis', 'onderweg'],
+    ['wolk', 'de', 'wolk', 'onderweg']
+  ].map((r) => ({ id: r[0], lid: r[1], naam: r[2], soort: r[3], src: basis + 'plaatjes/' + r[0] + '.svg' }));
+
+  Kit.ding = (id) => Kit.dingen.filter((d) => d.id === id)[0];
+
   /* ---------- Instellingen ---------- */
 
   function lees(sleutel) {
@@ -88,6 +135,19 @@
   function schrijf(sleutel, waarde) {
     try { localStorage.setItem(sleutel, waarde); } catch (e) { /* geen opslag */ }
   }
+
+  // Namen en woorden die ouders op dit apparaat invullen.
+  Kit.woorden = {
+    tekst: () => lees('woorden') || '',
+    zet: (tekst) => schrijf('woorden', tekst),
+    lijst: () => Kit.woorden.tekst().split(',').map((w) => w.trim()).filter((w) => w)
+  };
+
+  // Onthoudt iets van een spel tot de volgende keer. Zonder waarde: ophalen.
+  Kit.onthoud = function (sleutel, waarde) {
+    if (waarde !== undefined) return schrijf('spel-' + sleutel, JSON.stringify(waarde));
+    try { return JSON.parse(lees('spel-' + sleutel)); } catch (e) { return null; }
+  };
 
   /* ---------- Geluid ---------- */
 
@@ -136,7 +196,48 @@
     bron.stop(begin + duur + 0.05);
   }
 
+  // Korte ruis door een filter: plop, trommel, bekken.
+  function ruis(na, duur, hz, sterkte) {
+    const a = audio();
+    if (!a) return;
+    const begin = a.currentTime + na;
+    const buffer = a.createBuffer(1, Math.ceil(a.sampleRate * duur), a.sampleRate);
+    const d = buffer.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+    const bron = a.createBufferSource();
+    const filter = a.createBiquadFilter();
+    const volume = a.createGain();
+    bron.buffer = buffer;
+    filter.type = 'bandpass';
+    filter.frequency.value = hz;
+    volume.gain.value = sterkte;
+    bron.connect(filter);
+    filter.connect(volume);
+    volume.connect(a.destination);
+    bron.start(begin);
+  }
+
+  // Toon die snel zakt, zoals een grote trom.
+  function bons(hz, sterkte) {
+    const a = audio();
+    if (!a) return;
+    const t = a.currentTime;
+    const bron = a.createOscillator();
+    const volume = a.createGain();
+    bron.frequency.setValueAtTime(hz, t);
+    bron.frequency.exponentialRampToValueAtTime(hz / 3, t + 0.2);
+    volume.gain.setValueAtTime(sterkte, t);
+    volume.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+    bron.connect(volume);
+    volume.connect(a.destination);
+    bron.start(t);
+    bron.stop(t + 0.32);
+  }
+
   Kit.geluid = {
+    ruis: ruis,
+    bons: bons,
+    plop: () => { ruis(0, 0.12, 1400, 0.9); bons(420, 0.25); },
     tik: () => toon(520, 0, 0.09, 'triangle', 0.15),
     goed: () => { toon(660, 0, 0.16); toon(990, 0.1, 0.25); },
     mis: () => toon(210, 0, 0.2, 'triangle', 0.14),
@@ -148,6 +249,7 @@
   };
 
   // Spreekt een woord uit met de Nederlandse stem van het apparaat zelf (ook offline).
+  Kit.kanZeggen = () => geluidAan && !!window.speechSynthesis;
   Kit.zeg = function (tekst) {
     if (!geluidAan || !window.speechSynthesis) return;
     try {
@@ -188,6 +290,63 @@
     el.addEventListener('mousedown', (e) => { muis = true; acties.begin(punt('muis', e)); });
     window.addEventListener('mousemove', (e) => { if (muis) acties.beweeg(punt('muis', e)); });
     window.addEventListener('mouseup', (e) => { if (muis) { muis = false; acties.einde(punt('muis', e)); } });
+  };
+
+  /*
+   * Dingen naar hun plek slepen. Elk ding: { el, b, h, thuis: {x, y}, doel: element }.
+   * Een ding dat naast zijn doel landt, gaat terug naar huis.
+   * doelen() geeft alle mogelijke doelen, bijRaak(ding) meldt een goede plek.
+   */
+  Kit.sleepspel = function (veld, dingen, doelen, bijRaak) {
+    const hand = {};
+    const zet = (d, x, y) => {
+      d.x = x;
+      d.y = y;
+      d.el.style.width = d.b + 'px';
+      d.el.style.height = d.h + 'px';
+      d.el.style.transform = 'translate3d(' + (x - d.b / 2) + 'px,' + (y - d.h / 2) + 'px,0)';
+    };
+    const naarHuis = (d) => zet(d, d.thuis.x, d.thuis.y);
+    Kit.slepen(veld, {
+      begin: (p) => {
+        let beste = null, dichtst = 1e9;
+        dingen().forEach((d) => {
+          if (d.klaar || d.vast) return;
+          const dx = Math.abs(p.x - d.x), dy = Math.abs(p.y - d.y);
+          if (dx < d.b / 2 + 14 && dy < d.h / 2 + 14 && dx + dy < dichtst) { beste = d; dichtst = dx + dy; }
+        });
+        if (!beste) return;
+        beste.vast = true;
+        beste.el.classList.add('inhand');
+        hand[p.id] = { ding: beste, dx: beste.x - p.x, dy: beste.y - p.y };
+        Kit.geluid.tik();
+      },
+      beweeg: (p) => {
+        const g = hand[p.id];
+        if (g) zet(g.ding, p.x + g.dx, p.y + g.dy);
+      },
+      einde: (p) => {
+        const g = hand[p.id];
+        if (!g) return;
+        delete hand[p.id];
+        const d = g.ding, v = veld.getBoundingClientRect();
+        d.vast = false;
+        d.el.classList.remove('inhand');
+        const op = doelen().filter((el) => {
+          const r = el.getBoundingClientRect(), marge = 24;
+          return d.x > r.left - v.left - marge && d.x < r.right - v.left + marge &&
+            d.y > r.top - v.top - marge && d.y < r.bottom - v.top + marge;
+        });
+        if (op.indexOf(d.doel) >= 0) {
+          d.klaar = true;
+          bijRaak(d);
+        } else {
+          if (op.length) Kit.geluid.mis();
+          naarHuis(d);
+        }
+      }
+    });
+    return { zet: zet, naarHuis: naarHuis };
   };
 
   // Niet inzoomen met twee vingers.
@@ -381,7 +540,8 @@
   Kit.platen = ['zee', 'weg', 'ruimte', 'boerderij'].map((n) => basis + 'platen/' + n + '.jpg');
 
   // Vult el met alle plaatjes: foto's, tekeningen en ingebouwde platen. bijKeuze krijgt een src.
-  Kit.toonPlaten = (el, bijKeuze) => Album.lijst().then((eigen) => {
+  // Met ingebouwd kies je zelf welke platen er naast de eigen foto's staan.
+  Kit.toonPlaten = (el, bijKeuze, ingebouwd) => Album.lijst().then((eigen) => {
     el.innerHTML = '';
     const tegel = (klein, label, haal) => {
       const k = Kit.knop('plaat', label, '', () => haal().then(bijKeuze));
@@ -389,7 +549,7 @@
       el.appendChild(k);
     };
     eigen.forEach((r) => tegel(r.klein, r.soort, () => Album.groot(r.id)));
-    Kit.platen.forEach((src) => tegel(src, 'plaat', () => Promise.resolve(src)));
+    (ingebouwd || Kit.platen).forEach((src) => tegel(src, 'plaat', () => Promise.resolve(src)));
   });
 
   /* ---------- Feest ---------- */
@@ -423,10 +583,48 @@
     })();
   };
 
-  // Spel gelukt: muziekje, confetti en twee grote knoppen.
-  Kit.feest = function (opnieuw) {
-    Kit.geluid.hoera();
-    Kit.confetti();
+  /*
+   * Beginscherm met grote tegels: [{ label, html, kleur, klas, doe }].
+   * Na een keuze verschijnt een terugknop; die roept bijTerug aan en toont de tegels weer.
+   */
+  Kit.keuzes = function (tegels, bijTerug) {
+    const scherm = Kit.maak('div', 'keuze keuzes');
+    const midden = Kit.maak('div', 'midden');
+    const terug = Kit.knop('rond verborgen', 'Terug', Kit.icoon('terug'), () => {
+      bijTerug();
+      terug.classList.add('verborgen');
+      scherm.classList.remove('verborgen');
+    });
+    tegels.forEach((t) => {
+      const k = Kit.knop('tegel ' + (t.klas || ''), t.label, t.html, () => {
+        scherm.classList.add('verborgen');
+        terug.classList.remove('verborgen');
+        t.doe();
+      });
+      if (t.kleur) k.style.background = t.kleur;
+      midden.appendChild(k);
+    });
+    scherm.appendChild(midden);
+    document.querySelector('.veld').appendChild(scherm);
+    const balk = document.querySelector('.balk');
+    balk.insertBefore(terug, balk.firstChild);
+  };
+
+  // Rijtje bolletjes in de balk. Geeft een functie die er n vult.
+  Kit.voortgang = function (totaal) {
+    const oud = document.querySelector('.sterren');
+    if (oud) oud.remove();
+    const rij = Kit.maak('div', 'sterren', new Array(totaal + 1).join('<i></i>'));
+    document.querySelector('.balk').appendChild(rij);
+    return (n) => Array.prototype.forEach.call(rij.children, (s, i) => s.classList.toggle('vol', i < n));
+  };
+
+  // Spel gelukt: muziekje, confetti en twee grote knoppen. Met stil alleen de knoppen.
+  Kit.feest = function (opnieuw, stil) {
+    if (!stil) {
+      Kit.geluid.hoera();
+      Kit.confetti();
+    }
     const laag = Kit.maak('div', 'feest');
     laag.appendChild(Kit.knop('rond groot groen', 'Nog een keer', Kit.icoon('opnieuw'), () => {
       laag.remove();
@@ -434,6 +632,8 @@
     }));
     laag.appendChild(Kit.knop('rond groot blauw', 'Naar het menu', Kit.icoon('huis'), () => Kit.ga('index.html')));
     document.body.appendChild(laag);
+    // Wie nu op een knop in de balk tikt, hoeft de feestknoppen niet meer te zien.
+    document.querySelector('.balk').addEventListener('click', () => laag.remove());
   };
 
   /* ---------- Balk met de huisknop ---------- */

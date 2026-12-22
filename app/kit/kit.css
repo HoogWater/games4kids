@@ -6,6 +6,7 @@
   --rood: #d9431f;
   --geel: #ffc629;
   --papier: #fffdf6;
+  --vloer: var(--lucht); /* achtergrond, per spel aan te passen */
   --boven: env(safe-area-inset-top, 0px);
   --onder: env(safe-area-inset-bottom, 0px);
   --links: env(safe-area-inset-left, 0px);
@@ -30,7 +31,7 @@ body {
   bottom: 0;
   left: 0;
   overflow: hidden;
-  background: var(--lucht);
+  background: var(--vloer);
   color: var(--inkt);
   font-family: "Arial Rounded MT Bold", ui-rounded, "Nunito", "Helvetica Neue", Arial, sans-serif;
   font-size: 18px;
@@ -141,6 +142,65 @@ button:focus-visible { outline: 4px solid var(--inkt); outline-offset: 3px; }
   .platen { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
   .plaat { height: 160px; }
 }
+
+.vol { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+
+/* Beginscherm van Kit.keuzes */
+.keuzes { z-index: 4; display: flex; background: var(--vloer); }
+.keuzes .midden { margin: auto; display: flex; flex-wrap: wrap; justify-content: center; }
+.tegel {
+  position: relative;
+  width: 168px;
+  height: 168px;
+  margin: 10px;
+  overflow: hidden;
+  border: 6px solid #fff;
+  border-radius: 26px;
+  background: var(--blauw);
+  color: #fff;
+  box-shadow: 0 4px 0 rgba(23, 50, 77, 0.25);
+}
+.tegel:active { transform: scale(0.95); }
+/* De inhoud is getekend op 112 breed en groeit mee met de tegel */
+.tegel .rijtje { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; width: 112px; margin: 0 auto; transform: scale(1.35); }
+.tegel img { display: block; }
+@media (max-width: 400px), (max-height: 420px) {
+  .tegel { width: 124px; height: 124px; margin: 7px; }
+  .tegel .rijtje { transform: none; }
+}
+@media (min-width: 700px) and (min-height: 600px) {
+  .tegel { width: 212px; height: 212px; margin: 14px; border-width: 8px; border-radius: 34px; }
+  .tegel .rijtje { transform: scale(1.7); }
+}
+
+/* Dingen die je kunt slepen (Kit.sleepspel) */
+.ding {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  transition: transform 0.25s;
+}
+.ding.inhand { transition: none; z-index: 3; }
+.ding img, .ding svg { display: block; width: 100%; height: 100%; }
+
+/* Sterren van Kit.voortgang */
+.sterren { display: flex; flex-wrap: wrap; justify-content: center; }
+.sterren i {
+  display: block;
+  width: 15px;
+  height: 15px;
+  margin: 3px;
+  border-radius: 50%;
+  border: 2px solid var(--inkt);
+  opacity: 0.4;
+}
+.sterren i.vol { position: static; background: var(--geel); opacity: 1; }
+
+.schud { animation: schud 0.35s; }
+@keyframes schud { 25% { margin-left: -8px; } 75% { margin-left: 8px; } }
+.hup { animation: hup 0.5s; }
+@keyframes hup { 40% { transform: scale(1.14); } }
 
 .verborgen { display: none !important; }
 
