@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Spelletjes</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Spelletjes">
+<meta name="theme-color" content="#bfe4f4">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="iconen/icoon-180.png">
+<link rel="icon" href="iconen/icoon-192.png">
+<link rel="stylesheet" href="kit/kit.css">
+<style>
+  .borden {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: calc(112px + var(--onder));
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: calc(16px + var(--boven)) calc(16px + var(--rechts)) 0 calc(16px + var(--links));
+    display: flex;
+  }
+  /* margin: auto centreert, maar laat bij veel spelletjes alles bereikbaar */
+  .rijen { margin: auto; display: flex; flex-wrap: wrap; justify-content: center; }
+  /* Elk spel is een verkeersbord op een paal */
+  .bord {
+    position: relative;
+    width: 138px;
+    margin: 0 10px;
+    padding-bottom: 26px;
+  }
+  .bord::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 40px;
+    bottom: 0;
+    width: 12px;
+    margin-left: -6px;
+    background: #8b98a3;
+    border-right: 4px solid #6f7d89;
+  }
+  .plaatje {
+    position: relative;
+    display: block;
+    height: 138px;
+    padding: 5px;
+    border-radius: 24px;
+  }
+  .plaatje img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 5px solid #fff;
+    border-radius: 19px;
+    pointer-events: none;
+  }
+  .naam {
+    position: relative;
+    display: block;
+    margin: 6px 4px 0;
+    padding: 2px 6px 3px;
+    border-radius: 8px;
+    background: #fff;
+    text-align: center;
+    font-size: 19px;
+  }
+  .bord:active .plaatje { transform: rotate(-3deg) scale(0.97); }
+
+  @media (min-width: 700px) and (min-height: 600px) {
+    .bord { width: 208px; margin: 0 18px; padding-bottom: 44px; }
+    .plaatje { height: 208px; border-radius: 34px; }
+    .plaatje img { border-width: 7px; border-radius: 29px; }
+    .naam { font-size: 25px; }
+  }
+
+  @media (max-width: 360px) {
+    .bord { width: 126px; margin: 0 8px; }
+    .plaatje { height: 126px; }
+  }
+
+  .berm, .weg { position: absolute; left: 0; right: 0; }
+  .berm { bottom: calc(66px + var(--onder)); height: 50px; background: #7fb95a; border-top: 6px solid #95cc6c; }
+  .weg { bottom: 0; height: calc(76px + var(--onder)); background: #56616c; border-top: 6px solid #e9ecee; }
+  .weg::after {
+    content: "";
+    position: absolute;
+    top: 32px;
+    left: 0;
+    right: 0;
+    height: 6px;
+    background: repeating-linear-gradient(90deg, #fff 0, #fff 34px, transparent 34px, transparent 68px);
+  }
+  .auto {
+    position: absolute;
+    z-index: 2;
+    left: 50%;
+    bottom: calc(24px + var(--onder));
+    width: 132px;
+    height: 66px;
+    margin-left: -66px;
+  }
+  .auto svg { display: block; width: 100%; height: 100%; }
+  .auto.rijdt { animation: rijden 2.4s ease-in; }
+  @keyframes rijden {
+    0% { transform: none; }
+    8% { transform: translateX(-14px); }
+    55% { transform: translateX(110vw); }
+    55.01% { transform: translateX(-110vw); }
+    100% { transform: none; }
+  }
+  .ouders {
+    position: absolute;
+    z-index: 3;
+    right: calc(12px + var(--rechts));
+    bottom: calc(10px + var(--onder));
+    width: 46px;
+    height: 46px;
+    color: #fff;
+    opacity: 0.85;
+  }
+  .hint {
+    position: absolute;
+    z-index: 4;
+    top: calc(8px + var(--boven));
+    left: 12px;
+    right: 12px;
+    margin: 0 auto;
+    max-width: 560px;
+    padding: 8px 14px;
+    border-radius: 12px;
+    background: #fff;
+    font-size: 15px;
+    text-align: center;
+  }
+  .met-hint .borden { padding-top: calc(78px + var(--boven)); }
+  @media (max-height: 420px) {
+    .borden { bottom: calc(66px + var(--onder)); }
+    .bord { width: 116px; padding-bottom: 14px; }
+    .plaatje { height: 116px; }
+    .berm { bottom: calc(46px + var(--onder)); height: 32px; }
+    .weg { height: calc(52px + var(--onder)); }
+    .weg::after { top: 20px; }
+    .auto { width: 92px; height: 46px; bottom: calc(14px + var(--onder)); }
+    .ouders { bottom: calc(1px + var(--onder)); }
+  }
+</style>
+</head>
+<body>
+<div class="borden"><div class="rijen" id="borden"></div></div>
+<div class="berm"></div>
+<div class="weg"></div>
+<button class="auto" id="auto" type="button" aria-label="Toeter">
+  <svg viewBox="0 0 132 66">
+    <path d="M8 50V36q0-7 8-8l18-4L48 9q3-4 9-4h28q7 0 11 5l11 14 13 3q8 2 8 10v13z" fill="#d9431f"/>
+    <path d="M42 24 54 12h14v12zM74 12h11q3 0 5 3l7 9H74z" fill="#dff3fb"/>
+    <path d="M119 32h9v8h-7z" fill="#ffc629"/><path d="M8 34h7v8H8z" fill="#8e2410"/>
+    <circle cx="34" cy="51" r="13" fill="#17324d"/><circle cx="34" cy="51" r="5.500" fill="#fff"/>
+    <circle cx="99" cy="51" r="13" fill="#17324d"/><circle cx="99" cy="51" r="5.500" fill="#fff"/>
+  </svg>
+</button>
+<button class="ouders" id="ouders" type="button" aria-label="Voor ouders"></button>
+
+<script src="kit/kit.js"></script>
+<script src="spelletjes.js"></script>
+<script>
+  const borden = document.getElementById('borden');
+  APP.spelletjes.forEach((spel) => {
+    const bord = Kit.maak('button', 'bord');
+    bord.type = 'button';
+    const plaatje = Kit.maak('span', 'plaatje');
+    plaatje.style.background = spel.kleur;
+    const img = new Image();
+    img.src = spel.map + 'icoon.svg';
+    img.alt = '';
+    plaatje.appendChild(img);
+    const naam = Kit.maak('span', 'naam');
+    naam.textContent = spel.naam;
+    bord.appendChild(plaatje);
+    bord.appendChild(naam);
+    bord.addEventListener('click', () => {
+      Kit.geluid.tik();
+      Kit.ga(spel.map + 'index.html');
+    });
+    borden.appendChild(bord);
+  });
+
+  const auto = document.getElementById('auto');
+  auto.addEventListener('click', () => {
+    if (auto.classList.contains('rijdt')) return;
+    Kit.geluid.toeter();
+    auto.classList.add('rijdt');
+  });
+  auto.addEventListener('animationend', () => auto.classList.remove('rijdt'));
+
+  const ouders = document.getElementById('ouders');
+  ouders.innerHTML = Kit.icoon('slot');
+  ouders.addEventListener('click', () => Kit.ga('ouders.html'));
+
+  // Safari en het beginscherm-icoon hebben op iOS elk hun eigen opslag.
+  if (navigator.standalone === false) {
+    document.body.classList.add('met-hint');
+    const hint = Kit.maak('div', 'hint');
+    hint.textContent = 'Voor ouders: tik op Deel en kies ‘Zet op beginscherm’. Open de app daarna één keer via het icoon, met wifi aan.';
+    document.body.appendChild(hint);
+  }
+
+  if ('serviceWorker' in navigator) {
+    const hadAl = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadAl) location.reload(); // nieuwe versie opgehaald
+    });
+    navigator.serviceWorker.register('sw.js').then((r) => {
+      if (hadAl) r.update().catch(() => {});
+      if (r.active) r.active.postMessage('controleer');
+    }).catch(() => {});
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Puzzel</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="../../kit/kit.css">
+<style>
+  .niveaus { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; min-height: 100%; }
+  .niveau {
+    position: relative;
+    width: 38%;
+    max-width: 250px;
+    margin: 10px;
+    border: 5px solid #fff;
+    border-radius: 14px;
+    background: #fff center / cover no-repeat;
+    box-shadow: 0 4px 0 rgba(23, 50, 77, 0.25);
+    overflow: hidden;
+  }
+  .niveau svg { display: block; width: 100%; }
+  .niveau:active { transform: scale(0.96); }
+  #bord { position: absolute; border-radius: 4px; background: #fff; box-shadow: 0 0 0 6px #fff, 0 6px 0 6px rgba(23, 50, 77, 0.2); }
+  #bord canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0.22; }
+  #bord.af canvas { opacity: 1; transition: opacity 0.5s; }
+  .stuk { position: absolute; top: 0; left: 0; pointer-events: none; will-change: transform; }
+  #tafel { touch-action: none; }
+</style>
+</head>
+<body>
+<div class="balk"></div>
+<div class="veld">
+  <div class="keuze" id="kiesPlaat"><div class="platen" id="platen"></div></div>
+  <div class="keuze verborgen" id="kiesNiveau"><div class="niveaus" id="niveaus"></div></div>
+</div>
+<div class="veld verborgen" id="tafel"><div id="bord"></div></div>
+
+<script src="../../kit/kit.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const NIVEAUS = [[2, 2], [3, 2], [4, 3], [5, 4]]; // kolommen × rijen, voor een liggend plaatje
+  const RAND = 0.26; // ruimte rond een stukje voor de lipjes
+
+  let beeld, kolommen, rijen, stukken, randen, maat;
+  const inHand = {}; // vinger-id -> { stuk, dx, dy }
+  let hoogte = 1;
+
+  /* ---- Kiezen ---- */
+  function toonKiezen(scherm) {
+    ['kiesPlaat', 'kiesNiveau', 'tafel'].forEach((id) => $(id).classList.toggle('verborgen', id !== scherm));
+    terug.classList.toggle('verborgen', scherm === 'kiesPlaat');
+  }
+  const terug = Kit.knop('rond verborgen', 'Ander plaatje', Kit.icoon('terug'), () => {
+    if (!$('tafel').classList.contains('verborgen')) toonKiezen('kiesNiveau');
+    else kiesPlaat();
+  });
+  document.querySelector('.balk').appendChild(terug);
+
+  function kiesPlaat() {
+    toonKiezen('kiesPlaat');
+    Kit.toonPlaten($('platen'), (src) => src && Kit.laadPlaatje(src).then(kiesNiveau));
+  }
+
+  // Snijdt het plaatje bij tot 4:3 of 3:4, zodat de stukjes bijna vierkant zijn.
+  function kiesNiveau(img) {
+    const b = img.naturalWidth, h = img.naturalHeight;
+    const staand = h > b;
+    const vorm = staand ? 3 / 4 : 4 / 3;
+    const nb = Math.min(b, h * vorm), nh = Math.min(h, b / vorm);
+    beeld = document.createElement('canvas');
+    beeld.width = staand ? 900 : 1200;
+    beeld.height = staand ? 1200 : 900;
+    beeld.getContext('2d').drawImage(img, (b - nb) / 2, (h - nh) / 2, nb, nh, 0, 0, beeld.width, beeld.height);
+
+    const klein = document.createElement('canvas');
+    klein.width = beeld.width / 3;
+    klein.height = beeld.height / 3;
+    klein.getContext('2d').drawImage(beeld, 0, 0, klein.width, klein.height);
+    const url = klein.toDataURL('image/jpeg', 0.8);
+
+    $('niveaus').innerHTML = '';
+    NIVEAUS.forEach((n) => {
+      const k = staand ? n[1] : n[0], r = staand ? n[0] : n[1];
+      const B = staand ? 90 : 120, H = staand ? 120 : 90;
+      let lijnen = '';
+      for (let i = 1; i < k; i++) lijnen += 'M' + (B * i / k) + ' 0V' + H;
+      for (let i = 1; i < r; i++) lijnen += 'M0 ' + (H * i / r) + 'H' + B;
+      const knop = Kit.knop('niveau', k * r + ' stukjes',
+        '<svg viewBox="0 0 ' + B + ' ' + H + '"><path d="' + lijnen + '" stroke="#fff" stroke-width="3"/></svg>',
+        () => begin(k, r));
+      knop.style.backgroundImage = 'url("' + url + '")';
+      if (staand) knop.style.width = '28%';
+      $('niveaus').appendChild(knop);
+    });
+    toonKiezen('kiesNiveau');
+  }
+
+  /* ---- Spelen ---- */
+  function begin(k, r) {
+    kolommen = k;
+    rijen = r;
+    toonKiezen('tafel');
+    const munt = () => (Math.random() < 0.5 ? 1 : -1);
+    // randen.v[y][x]: lipje tussen (x,y) en (x+1,y); randen.h[y][x]: tussen (x,y) en (x,y+1)
+    randen = { v: [], h: [] };
+    for (let y = 0; y < r; y++) {
+      randen.v.push([]);
+      randen.h.push([]);
+      for (let x = 0; x < k; x++) { randen.v[y].push(munt()); randen.h[y].push(munt()); }
+    }
+    Array.prototype.forEach.call(document.querySelectorAll('.stuk'), (el) => el.remove());
+    Object.keys(inHand).forEach((id) => delete inHand[id]);
+    stukken = [];
+    for (let y = 0; y < r; y++) {
+      for (let x = 0; x < k; x++) {
+        const el = Kit.maak('canvas', 'stuk');
+        $('tafel').appendChild(el);
+        stukken.push({ x: x, y: y, el: el, vast: false });
+      }
+    }
+    meet();
+    leegBakUit();
+    teken();
+  }
+
+  function meet() {
+    const B = $('tafel').clientWidth, H = $('tafel').clientHeight, m = 16;
+    const vorm = beeld.width / beeld.height;
+    const liggend = B > H;
+    // Het bord krijgt ongeveer 60% van de tafel, de bak met losse stukjes de rest.
+    const vb = (liggend ? B * 0.62 : B) - 2 * m, vh = (liggend ? H : H * 0.58) - 2 * m;
+    const b = Math.floor(Math.min(vb, vh * vorm)), h = Math.floor(b / vorm);
+    maat = { B: B, H: H, b: b, h: h, sb: b / kolommen, sh: h / rijen };
+    maat.x = liggend ? m : Math.round((B - b) / 2);
+    maat.y = liggend ? Math.round((H - h) / 2) : m;
+    maat.bak = liggend
+      ? { x: maat.x + b + m, y: 0, b: B - maat.x - b - m, h: H }
+      : { x: 0, y: maat.y + h + m, b: B, h: H - maat.y - h - m };
+  }
+
+  // Legt de stukjes door elkaar in de bak: in een raster met wat speling.
+  function leegBakUit() {
+    const bak = maat.bak, n = stukken.length;
+    const rand = Math.min(maat.sb, maat.sh) * 0.2; // ruimte voor de lipjes
+    const breed = Math.max(0, bak.b - maat.sb - 2 * rand), hoog = Math.max(0, bak.h - maat.sh - 2 * rand);
+    let k = Math.max(1, Math.round(Math.sqrt(n * (bak.b / maat.sb) / (bak.h / maat.sh))));
+    k = Math.min(k, n);
+    const r = Math.ceil(n / k);
+    Kit.schud(stukken).forEach((s, i) => {
+      const kx = i % k, ry = Math.floor(i / k);
+      const inRij = ry === r - 1 ? n - k * (r - 1) : k;
+      const fx = inRij > 1 ? kx / (inRij - 1) : 0.5, fy = r > 1 ? ry / (r - 1) : 0.5;
+      const speling = () => (Math.random() - 0.5) * 0.1;
+      s.fx = (bak.x + rand + breed * Math.min(1, Math.max(0, fx + speling()))) / maat.B;
+      s.fy = (bak.y + rand + hoog * Math.min(1, Math.max(0, fy + speling()))) / maat.H;
+    });
+  }
+
+  function teken() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const bord = $('bord');
+    bord.className = '';
+    bord.style.left = maat.x + 'px';
+    bord.style.top = maat.y + 'px';
+    bord.style.width = maat.b + 'px';
+    bord.style.height = maat.h + 'px';
+    bord.innerHTML = '';
+    const onder = document.createElement('canvas');
+    onder.width = maat.b * dpr;
+    onder.height = maat.h * dpr;
+    onder.getContext('2d').drawImage(beeld, 0, 0, onder.width, onder.height);
+    bord.appendChild(onder);
+    stukken.forEach((s) => { tekenStuk(s); zet(s); });
+  }
+
+  // Eén zijde van een stukje, van (0,0) naar (l,0); lip = 1 naar buiten, -1 naar binnen, 0 recht.
+  function zijde(c, l, lip, d) {
+    if (lip) {
+      const u = -lip * d;
+      c.lineTo(l * 0.36, 0);
+      c.bezierCurveTo(l * 0.46, u * 0.1, l * 0.38, u * 0.45, l * 0.36, u * 0.62);
+      c.bezierCurveTo(l * 0.33, u * 1.12, l * 0.67, u * 1.12, l * 0.64, u * 0.62);
+      c.bezierCurveTo(l * 0.62, u * 0.45, l * 0.54, u * 0.1, l * 0.64, 0);
+    }
+    c.lineTo(l, 0);
+  }
+
+  function tekenStuk(s) {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const b = maat.sb, h = maat.sh, d = Math.min(b, h) * 0.23, m = Math.min(b, h) * RAND;
+    s.marge = m;
+    s.el.width = Math.ceil((b + 2 * m) * dpr);
+    s.el.height = Math.ceil((h + 2 * m) * dpr);
+    s.el.style.width = b + 2 * m + 'px';
+    s.el.style.height = h + 2 * m + 'px';
+    const c = s.el.getContext('2d');
+    c.scale(dpr, dpr);
+    c.translate(m, m);
+    const boven = s.y > 0 ? -randen.h[s.y - 1][s.x] : 0;
+    const rechts = s.x < kolommen - 1 ? randen.v[s.y][s.x] : 0;
+    const onder = s.y < rijen - 1 ? randen.h[s.y][s.x] : 0;
+    const links = s.x > 0 ? -randen.v[s.y][s.x - 1] : 0;
+    const kwart = Math.PI / 2;
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.save(); zijde(c, b, boven, d); c.translate(b, 0); c.rotate(kwart);
+    zijde(c, h, rechts, d); c.translate(h, 0); c.rotate(kwart);
+    zijde(c, b, onder, d); c.translate(b, 0); c.rotate(kwart);
+    zijde(c, h, links, d); c.restore();
+    c.closePath();
+    if (!s.vast) {
+      // Schaduw in het plaatje zelf: een CSS-filter hapert op oude iPads.
+      c.save();
+      c.shadowColor = 'rgba(23,50,77,0.5)';
+      c.shadowBlur = 4 * dpr;
+      c.shadowOffsetY = 2 * dpr;
+      c.fill();
+      c.restore();
+    }
+    c.save();
+    c.clip();
+    c.drawImage(beeld, -s.x * b, -s.y * h, maat.b, maat.h);
+    c.restore();
+    c.lineWidth = 1.5;
+    c.strokeStyle = 'rgba(255,255,255,0.75)';
+    c.stroke();
+    c.lineWidth = 0.75;
+    c.strokeStyle = 'rgba(23,50,77,0.55)';
+    c.stroke();
+  }
+
+  const thuis = (s) => ({ x: maat.x + s.x * maat.sb, y: maat.y + s.y * maat.sh });
+
+  function zet(s) {
+    const p = s.vast ? thuis(s) : { x: s.fx * maat.B, y: s.fy * maat.H };
+    s.el.style.transform = 'translate3d(' + (p.x - s.marge) + 'px,' + (p.y - s.marge) + 'px,0)';
+  }
+
+  function pak(p) {
+    let beste = null;
+    stukken.forEach((s) => {
+      if (s.vast || Object.keys(inHand).some((id) => inHand[id].stuk === s)) return;
+      const x = s.fx * maat.B, y = s.fy * maat.H, extra = 10;
+      if (p.x < x - extra || p.y < y - extra || p.x > x + maat.sb + extra || p.y > y + maat.sh + extra) return;
+      if (!beste || (s.z || 0) >= (beste.z || 0)) beste = s;
+    });
+    return beste;
+  }
+
+  Kit.slepen($('tafel'), {
+    begin: (p) => {
+      const s = pak(p);
+      if (!s) return;
+      s.z = ++hoogte;
+      s.el.style.zIndex = s.z;
+      inHand[p.id] = { stuk: s, dx: s.fx * maat.B - p.x, dy: s.fy * maat.H - p.y };
+      Kit.geluid.tik();
+    },
+    beweeg: (p) => {
+      const g = inHand[p.id];
+      if (!g) return;
+      // Een stukje blijft altijd met zijn midden op de tafel, zodat het niet kwijtraakt.
+      const x = Math.min(maat.B - maat.sb / 2, Math.max(-maat.sb / 2, p.x + g.dx));
+      const y = Math.min(maat.H - maat.sh / 2, Math.max(-maat.sh / 2, p.y + g.dy));
+      g.stuk.fx = x / maat.B;
+      g.stuk.fy = y / maat.H;
+      zet(g.stuk);
+    },
+    einde: (p) => {
+      const g = inHand[p.id];
+      if (!g) return;
+      delete inHand[p.id];
+      const s = g.stuk, t = thuis(s);
+      const afstand = Math.hypot(s.fx * maat.B - t.x, s.fy * maat.H - t.y);
+      if (afstand > Math.min(maat.sb, maat.sh) * 0.4) return;
+      s.vast = true;
+      tekenStuk(s); // zonder schaduw
+      s.el.style.zIndex = 0;
+      zet(s);
+      if (stukken.every((q) => q.vast)) {
+        $('bord').className = 'af';
+        const klaar = stukken;
+        setTimeout(() => {
+          if (stukken === klaar && !$('tafel').classList.contains('verborgen')) Kit.feest(kiesPlaat);
+        }, 350);
+      } else {
+        Kit.geluid.goed();
+      }
+    }
+  });
+
+  Kit.bijDraaien(() => {
+    if ($('tafel').classList.contains('verborgen')) return;
+    const wasLiggend = maat.B > maat.H;
+    Object.keys(inHand).forEach((id) => delete inHand[id]);
+    meet();
+    if (wasLiggend !== maat.B > maat.H) leegBakUit();
+    teken();
+  });
+
+  kiesPlaat();
+</script>
+</body>
+</html>

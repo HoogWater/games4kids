@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Mijn spel</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="../../kit/kit.css">
+<style>
+  .bal { position: absolute; width: 110px; height: 110px; border-radius: 50%; background: var(--rood); border: 6px solid #fff; }
+</style>
+</head>
+<body>
+<!-- De huisknop komt vanzelf in de balk -->
+<div class="balk"></div>
+<!-- Hier speelt het spel zich af -->
+<div class="veld" id="veld"></div>
+
+<script src="../../kit/kit.js"></script>
+<script>
+  // Voorbeeld: tik vijf keer op de bal
+  const veld = document.getElementById('veld');
+
+  function begin() {
+    let raak = 0;
+    veld.innerHTML = '';
+    const bal = Kit.maak('button', 'bal');
+    const spring = () => {
+      bal.style.left = Math.random() * (veld.clientWidth - 110) + 'px';
+      bal.style.top = Math.random() * (veld.clientHeight - 110) + 'px';
+    };
+    bal.addEventListener('click', () => {
+      raak++;
+      if (raak === 5) {
+        bal.remove();
+        Kit.feest(begin); // confetti, muziekje en de knop 'nog een keer'
+      } else {
+        Kit.geluid.goed();
+        spring();
+      }
+    });
+    veld.appendChild(bal);
+    spring();
+  }
+
+  begin();
+</script>
+</body>
+</html>

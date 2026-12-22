@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Memory</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="../../kit/kit.css">
+<style>
+  body { background: #cfe9d6; }
+  .rij { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; }
+  #start { display: flex; }
+  .midden { margin: auto; }
+  @media (max-width: 400px) {
+    #start .soort, #start .niveau { width: 112px; height: 112px; margin: 8px; }
+  }
+  #start.verborgen { display: none; }
+  .soort {
+    width: 132px;
+    height: 132px;
+    margin: 10px;
+    border: 6px solid #fff;
+    border-radius: 22px;
+    background: #fff center / cover no-repeat;
+    opacity: 0.5;
+  }
+  .soort.gekozen { opacity: 1; box-shadow: 0 0 0 6px var(--groen); }
+  .niveau {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-content: center;
+    width: 132px;
+    height: 120px;
+    margin: 10px;
+    padding: 0 9px;
+    border-radius: 22px;
+    background: var(--groen);
+  }
+  .niveau i { display: block; margin: 3px; border-radius: 5px; background: #fff; }
+  .niveau:active { transform: scale(0.95); }
+  #kaarten { position: absolute; top: 0; left: 0; right: 0; bottom: 0; }
+  .kaart { position: absolute; -webkit-perspective: 700px; perspective: 700px; }
+  .draai {
+    display: block;
+    position: relative;
+    width: 100%;
+    height: 100%;
+    -webkit-transform-style: preserve-3d;
+    transform-style: preserve-3d;
+    transition: transform 0.35s;
+  }
+  .open .draai { transform: rotateY(180deg); }
+  .kant {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    border: 5px solid #fff;
+    border-radius: 14%;
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+    box-shadow: 0 3px 0 rgba(23, 50, 77, 0.22);
+  }
+  .achter { background: var(--groen); }
+  .achter::after {
+    content: "";
+    position: absolute;
+    top: 26%;
+    left: 26%;
+    width: 48%;
+    height: 48%;
+    border-radius: 50%;
+    border: 6px solid rgba(255, 255, 255, 0.55);
+  }
+  .voor { background: #fff center / cover no-repeat; transform: rotateY(180deg); }
+  .paar { animation: hup 0.5s; }
+  .paar .kant { border-color: var(--geel); }
+  @keyframes hup { 40% { transform: scale(1.12); } }
+</style>
+</head>
+<body>
+<div class="balk"></div>
+<div class="veld">
+  <div id="kaarten"></div>
+  <div class="keuze" id="start">
+    <div class="midden">
+      <div class="rij verborgen" id="soorten"></div>
+      <div class="rij" id="niveaus"></div>
+    </div>
+  </div>
+</div>
+
+<script src="../../kit/kit.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const DIEREN = ['kat', 'hond', 'koe', 'varken', 'kikker', 'beer', 'konijn', 'leeuw', 'uil', 'pinguin'].map((n) => ({
+    src: Kit.basis + 'dieren/' + n + '.svg',
+    naam: n === 'pinguin' ? 'pinguïn' : n
+  }));
+  const PAREN = [3, 6, 10];
+
+  let eigen = []; // foto's en tekeningen uit het album
+  let metFotos = false;
+  let kaarten = [], open = [], bezig = false, ronde = 0;
+
+  const terug = Kit.knop('rond verborgen', 'Terug', Kit.icoon('terug'), toonStart);
+  document.querySelector('.balk').appendChild(terug);
+
+  function toonStart() {
+    ronde++;
+    kaarten = [];
+    $('kaarten').innerHTML = '';
+    $('start').classList.remove('verborgen');
+    terug.classList.add('verborgen');
+  }
+
+  PAREN.forEach((n) => {
+    const maat = { 3: 24, 6: 17, 10: 12 }[n];
+    let vakjes = '';
+    for (let i = 0; i < n * 2; i++) vakjes += '<i style="width:' + maat + 'px;height:' + maat + 'px"></i>';
+    $('niveaus').appendChild(Kit.knop('niveau', n * 2 + ' kaarten', vakjes, () => begin(n)));
+  });
+
+  function kiesSoort(fotos) {
+    metFotos = fotos;
+    $('soorten').children[0].classList.toggle('gekozen', !fotos);
+    $('soorten').children[1].classList.toggle('gekozen', fotos);
+  }
+
+  // Eigen foto's hebben voorrang; tekeningen vullen aan.
+  Kit.album.lijst().then((lijst) => {
+    const kaart = (r) => ({ src: r.klein, naam: '' });
+    eigen = lijst.filter((r) => r.soort === 'foto').concat(lijst.filter((r) => r.soort !== 'foto')).map(kaart);
+    if (eigen.length < 2) return;
+    [[DIEREN[0].src, 'Dieren', false], [eigen[0].src, 'Eigen foto’s', true]].forEach((s) => {
+      const k = Kit.knop('soort', s[1], '', () => kiesSoort(s[2]));
+      k.style.backgroundImage = 'url("' + s[0] + '")';
+      $('soorten').appendChild(k);
+    });
+    $('soorten').classList.remove('verborgen');
+    kiesSoort(true);
+  });
+
+  function begin(n) {
+    ronde++;
+    open = [];
+    bezig = false;
+    $('start').classList.add('verborgen');
+    terug.classList.remove('verborgen');
+    // Te weinig foto's? Dan doen er dieren mee.
+    let keus = Kit.schud(DIEREN);
+    if (metFotos) keus = Kit.schud(eigen).concat(keus);
+    keus = keus.slice(0, n);
+    $('kaarten').innerHTML = '';
+    kaarten = Kit.schud(keus.concat(keus)).map((plaat) => {
+      const el = Kit.maak('button', 'kaart', '<span class="draai"><span class="kant achter"></span><span class="kant voor"></span></span>');
+      el.type = 'button';
+      el.setAttribute('aria-label', 'Kaart');
+      el.querySelector('.voor').style.backgroundImage = 'url("' + plaat.src + '")';
+      const kaart = { el: el, plaat: plaat, gevonden: false };
+      el.addEventListener('click', () => draai(kaart));
+      $('kaarten').appendChild(el);
+      return kaart;
+    });
+    schik();
+  }
+
+  // Zoekt het aantal kolommen waarbij de kaarten het grootst zijn.
+  function schik() {
+    const B = $('kaarten').clientWidth - 16, H = $('kaarten').clientHeight - 16, n = kaarten.length;
+    let maat = 0, kol = 1;
+    for (let k = 1; k <= n; k++) {
+      const m = Math.min(B / k, H / Math.ceil(n / k), 230);
+      if (m > maat + 0.5) { maat = m; kol = k; }
+    }
+    const rij = Math.ceil(n / kol);
+    const links = 8 + (B - kol * maat) / 2, boven = 8 + (H - rij * maat) / 2;
+    kaarten.forEach((kaart, i) => {
+      const r = Math.floor(i / kol);
+      const inRij = r === rij - 1 ? n - kol * r : kol;
+      const st = kaart.el.style;
+      st.left = links + ((kol - inRij) / 2 + i % kol) * maat + maat * 0.04 + 'px';
+      st.top = boven + r * maat + maat * 0.04 + 'px';
+      st.width = st.height = maat * 0.92 + 'px';
+    });
+  }
+
+  function draai(kaart) {
+    if (bezig || kaart.gevonden || open.indexOf(kaart) >= 0) return;
+    Kit.geluid.tik();
+    kaart.el.classList.add('open');
+    open.push(kaart);
+    if (open.length < 2) return;
+    bezig = true;
+    const paar = open, deze = ronde;
+    const gelijk = paar[0].plaat === paar[1].plaat;
+    setTimeout(() => {
+      if (deze !== ronde) return;
+      open = [];
+      bezig = false;
+      if (!gelijk) {
+        paar.forEach((k) => k.el.classList.remove('open'));
+        return;
+      }
+      paar.forEach((k) => { k.gevonden = true; k.el.classList.add('paar'); });
+      Kit.geluid.goed();
+      if (paar[0].plaat.naam) Kit.zeg(paar[0].plaat.naam);
+      if (kaarten.every((k) => k.gevonden)) {
+        const n = kaarten.length / 2;
+        setTimeout(() => { if (deze === ronde) Kit.feest(() => begin(n)); }, 700);
+      }
+    }, gelijk ? 450 : 1300);
+  }
+
+  Kit.bijDraaien(() => { if (kaarten.length) schik(); });
+</script>
+</body>
+</html>
