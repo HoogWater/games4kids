@@ -1,1 +1,10 @@
-{"naam": "Vier op een rij", "kleur": "#0d4577", "volgorde": 14}
+{
+  "naam": "Vier op een rij",
+  "kleur": "#0d4577",
+  "volgorde": 14,
+  "uitleg": [
+    "Om de beurt laat je een schijf vallen. Tik op de rij waar hij in moet.",
+    "Vier op een rij? Dan win je! Rechtop, plat of schuin, het mag allemaal."
+  ],
+  "tip": "Samen spelen of tegen de app. De app laat expres soms een kans liggen."
+}

@@ -1,1 +1,9 @@
-{ "naam": "Mijn spel", "kleur": "#8a4fa3", "volgorde": 20 }
+{
+  "naam": "Mijn spel",
+  "kleur": "#8a4fa3",
+  "volgorde": 20,
+  "uitleg": [
+    "Tik vijf keer op de rode bal."
+  ],
+  "tip": "Hier komt een tip voor ouders."
+}

@@ -1,1 +1,12 @@
-{"naam": "Muziek", "kleur": "#7a4fb5", "volgorde": 13}
+{
+  "naam": "Muziek",
+  "kleur": "#7a4fb5",
+  "volgorde": 13,
+  "uitleg": [
+    "Tik op de gekleurde staven en de trommels.",
+    "Je mag ook met je vinger over de staven glijden.",
+    "[opneem] Je liedje opnemen",
+    "[speel] Je liedje horen"
+  ],
+  "tip": "Een opname duurt hoogstens een minuut en verdwijnt als je het spel verlaat."
+}

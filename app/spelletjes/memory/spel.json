@@ -1,1 +1,11 @@
-{ "naam": "Memory", "kleur": "#00875a", "volgorde": 2 }
+{
+  "naam": "Memory",
+  "kleur": "#00875a",
+  "volgorde": 2,
+  "uitleg": [
+    "Tik op een kaart om hem om te draaien.",
+    "Tik daarna op nog een kaart. Zijn ze hetzelfde? Dan blijven ze liggen.",
+    "Zoek alle paren."
+  ],
+  "tip": "Met minstens twee eigen foto’s of tekeningen in de app kun je ook daarmee spelen."
+}

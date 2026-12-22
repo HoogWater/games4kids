@@ -1,1 +1,10 @@
-{"naam": "Doolhof", "kleur": "#00875a", "volgorde": 8}
+{
+  "naam": "Doolhof",
+  "kleur": "#00875a",
+  "volgorde": 8,
+  "uitleg": [
+    "Zet je vinger op de auto.",
+    "Rij over de weg naar het huis. Door de heg kan niet!"
+  ],
+  "tip": "Loslaten mag: de auto blijft staan waar hij is. Elk doolhof is nieuw."
+}

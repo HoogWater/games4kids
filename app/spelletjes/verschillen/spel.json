@@ -1,1 +1,11 @@
-{"naam": "Verschillen", "kleur": "#0f7f8c", "volgorde": 17}
+{
+  "naam": "Verschillen",
+  "kleur": "#0f7f8c",
+  "volgorde": 17,
+  "uitleg": [
+    "De twee plaatjes lijken op elkaar, maar niet alles is hetzelfde.",
+    "Zie je iets wat anders is? Tik erop.",
+    "[oog] Een beetje hulp"
+  ],
+  "tip": "De rondjes op de tegel laten zien hoeveel verschillen je zoekt: 3, 5 of 7."
+}

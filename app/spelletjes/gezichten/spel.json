@@ -1,1 +1,14 @@
-{"naam": "Gek gezicht", "kleur": "#f58220", "volgorde": 16}
+{
+  "naam": "Gek gezicht",
+  "kleur": "#f58220",
+  "volgorde": 16,
+  "uitleg": [
+    "Kies een foto. Tik op een hoed, bril of snor en sleep hem naar de goede plek.",
+    "[plus] Groter",
+    "[min] Kleiner",
+    "[opnieuw] Draaien",
+    "[weg] Weghalen",
+    "[bewaar] Bewaren"
+  ],
+  "tip": "Met twee vingers kun je ook groter maken en draaien. Bewaren verandert de originele foto niet."
+}

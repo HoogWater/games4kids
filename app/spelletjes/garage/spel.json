@@ -1,1 +1,9 @@
-{"naam": "Garage", "kleur": "#4a5a68", "volgorde": 7}
+{
+  "naam": "Garage",
+  "kleur": "#4a5a68",
+  "volgorde": 7,
+  "uitleg": [
+    "Sleep elke auto naar de garage met dezelfde kleur."
+  ],
+  "tip": "Kies drie of vijf kleuren."
+}

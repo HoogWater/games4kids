@@ -1,1 +1,11 @@
-{"naam": "Autobingo", "kleur": "#d9431f", "volgorde": 12}
+{
+  "naam": "Autobingo",
+  "kleur": "#d9431f",
+  "volgorde": 12,
+  "uitleg": [
+    "Kijk uit het raam!",
+    "Zie je iets van de kaart? Tik het aan.",
+    "Een hele rij vol? Dan heb je bingo!"
+  ],
+  "tip": "Per ongeluk getikt? Tik nog een keer. De kaart blijft bewaard: tik later op de groene tegel om verder te gaan."
+}

@@ -1,1 +1,11 @@
-{ "naam": "Puzzel", "kleur": "#1565a9", "volgorde": 1 }
+{
+  "naam": "Puzzel",
+  "kleur": "#1565a9",
+  "volgorde": 1,
+  "uitleg": [
+    "Kies een plaatje.",
+    "Kies hoeveel stukjes je wilt.",
+    "Sleep elk stukje naar de goede plek. Zit het goed, dan klikt het vast."
+  ],
+  "tip": "Eigen foto’s voeg je toe via het slotje in het menu. Begin met 4 stukjes voor een kind van 3."
+}

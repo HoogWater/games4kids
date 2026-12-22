@@ -1,1 +1,11 @@
-{"naam": "Stippen", "kleur": "#c2571b", "volgorde": 9}
+{
+  "naam": "Stippen",
+  "kleur": "#c2571b",
+  "volgorde": 9,
+  "uitleg": [
+    "Tik op de rode stip met nummer 1.",
+    "Ga daarna naar 2, 3, 4 en verder.",
+    "Zie je al wat het wordt?"
+  ],
+  "tip": "Je kind mag tikken of de vinger van stip naar stip slepen."
+}

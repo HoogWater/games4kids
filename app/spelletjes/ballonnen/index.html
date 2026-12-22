@@ -7,22 +7,22 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="../../kit/kit.css">
 <style>
-  #spel { overflow: hidden; }
-  .ballon { position: absolute; top: 0; left: 0; pointer-events: none; will-change: transform; }
-  .ballon svg { display: block; width: 100%; height: 100%; }
-  .ballon.knal svg { transform: scale(1.5); opacity: 0; transition: transform 0.14s, opacity 0.14s; }
+  #spel { touch-action: none; }
+  #lucht { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
   .opdracht { width: 44px; height: 54px; }
 </style>
 </head>
 <body>
 <div class="balk"></div>
 <div class="veld">
-  <div class="vol" id="spel"></div>
+  <div class="vol" id="spel"><canvas id="lucht"></canvas></div>
 </div>
 
 <script src="../../kit/kit.js"></script>
 <script>
   const spel = document.getElementById('spel');
+  const lucht = document.getElementById('lucht');
+  const c = lucht.getContext('2d');
   const KLEUREN = [
     { hex: '#d9431f', naam: 'rode' }, { hex: '#ffc629', naam: 'gele' },
     { hex: '#3fa34d', naam: 'groene' }, { hex: '#7a4fb5', naam: 'paarse' }
@@ -30,7 +30,7 @@
   const TOTAAL = 20;
 
   let soort = null; // 'alles', 'kleur' of 'groot'; null = niet aan het spelen
-  let ballonnen = [], geknald = 0, doel = KLEUREN[0], vul, vorigeTijd = 0;
+  let ballonnen = [], knallen = [], geknald = 0, doel = KLEUREN[0], vul, vorigeTijd = 0, beeld = 0, schaal = 1;
 
   const teken = (hex) =>
     '<svg viewBox="0 0 100 125"><path d="M50 98q-8 12 2 26" fill="none" stroke="#fff" stroke-width="2.5"/>' +
@@ -51,61 +51,115 @@
 
   const isGoed = (b) => soort === 'alles' || (soort === 'kleur' ? b.kleur === doel : b.groot);
 
+  /*
+   * Alle ballonnen staan op één canvas dat elk beeldje opnieuw getekend wordt.
+   * Zo blijft er nooit een oude ballon staan, en een oude iPad heeft er minder werk aan.
+   */
+  function meet() {
+    schaal = Math.min(2, window.devicePixelRatio || 1);
+    lucht.width = Math.round(spel.clientWidth * schaal);
+    lucht.height = Math.round(spel.clientHeight * schaal);
+  }
+
+  // Elke kleur één keer tekenen, daarna alleen nog kopiëren. De ballon is 100 × 125.
+  KLEUREN.forEach((k) => {
+    const doek = k.plaatje = document.createElement('canvas');
+    doek.width = 300;
+    doek.height = 375;
+    const d = doek.getContext('2d');
+    d.scale(3, 3);
+    d.strokeStyle = '#fff';
+    d.lineWidth = 2.5;
+    d.beginPath();
+    d.moveTo(50, 98);
+    d.quadraticCurveTo(42, 110, 52, 124);
+    d.stroke();
+    d.fillStyle = k.hex;
+    d.beginPath();
+    d.moveTo(42, 104);
+    d.lineTo(50, 92);
+    d.lineTo(58, 104);
+    d.fill();
+    d.beginPath();
+    d.ellipse(50, 50, 42, 48, 0, 0, Math.PI * 2);
+    d.fill();
+    d.fillStyle = 'rgba(255,255,255,0.5)';
+    d.beginPath();
+    d.ellipse(34, 32, 7, 12, 0.4, 0, Math.PI * 2);
+    d.fill();
+  });
+
   function nieuweBallon(y) {
     const B = spel.clientWidth, H = spel.clientHeight;
     const basis = Math.min(150, Math.max(84, Math.min(B, H) * 0.24));
     // Zorg dat er altijd genoeg goede ballonnen zijn.
-    const goed = Math.random() < 0.6;
-    const b = { kleur: goed ? doel : Kit.schud(KLEUREN)[0], groot: soort === 'groot' ? goed : true };
+    const goed = ballonnen.filter(isGoed).length < 3 || Math.random() < 0.4;
+    const ander = soort === 'kleur' ? KLEUREN.filter((k) => k !== doel) : KLEUREN;
+    const b = { kleur: goed && soort === 'kleur' ? doel : Kit.schud(ander)[0], groot: soort !== 'groot' || goed };
     b.m = basis * (soort === 'groot' ? (b.groot ? 1.25 : 0.62) : 0.85 + Math.random() * 0.3);
-    b.x = b.m / 2 + Math.random() * (B - b.m);
+    b.x = b.nux = b.m / 2 + 10 + Math.random() * Math.max(0, B - b.m - 20);
     b.y = y === undefined ? H + b.m : y;
     b.v = H / (7 + Math.random() * 4); // pixels per seconde
     b.fase = Math.random() * 6;
-    b.el = Kit.maak('div', 'ballon', teken(b.kleur.hex));
-    b.el.style.width = b.m + 'px';
-    b.el.style.height = b.m * 1.25 + 'px';
-    spel.appendChild(b.el);
     ballonnen.push(b);
-  }
-
-  function weg(b) {
-    ballonnen.splice(ballonnen.indexOf(b), 1);
-    b.el.remove();
   }
 
   function stap(tijd) {
     if (!soort) return;
-    const dt = Math.min(0.05, (tijd - vorigeTijd) / 1000);
+    beeld = requestAnimationFrame(stap);
+    const dt = Math.min(0.05, Math.max(0, tijd - vorigeTijd) / 1000);
     vorigeTijd = tijd;
-    ballonnen.slice().forEach((b) => {
+    ballonnen.forEach((b) => {
       b.y -= b.v * dt;
       b.fase += dt * 1.5;
       b.nux = b.x + Math.sin(b.fase) * 10;
-      b.el.style.transform = 'translate3d(' + (b.nux - b.m / 2) + 'px,' + (b.y - b.m / 2) + 'px,0)';
-      if (b.y < -b.m) weg(b);
     });
+    ballonnen = ballonnen.filter((b) => b.y > -b.m);
     const aantal = Math.min(10, Math.max(6, Math.round(spel.clientWidth * spel.clientHeight / 60000)));
     if (ballonnen.length < aantal && Math.random() < dt * 6) nieuweBallon();
-    requestAnimationFrame(stap);
+    knallen.forEach((k) => { k.t += dt / 0.22; });
+    knallen = knallen.filter((k) => k.t < 1);
+    tekenLucht();
+  }
+
+  function tekenLucht() {
+    c.setTransform(schaal, 0, 0, schaal, 0, 0);
+    c.clearRect(0, 0, spel.clientWidth, spel.clientHeight);
+    ballonnen.forEach((b) => c.drawImage(b.kleur.plaatje, b.nux - b.m / 2, b.y - b.m / 2, b.m, b.m * 1.25));
+    // Knal: snippers die naar buiten vliegen
+    knallen.forEach((k) => {
+      c.globalAlpha = 1 - k.t;
+      c.fillStyle = k.hex;
+      for (let i = 0; i < 9; i++) {
+        const h = i / 9 * Math.PI * 2, r = k.m * (0.25 + 0.45 * k.t);
+        c.beginPath();
+        c.arc(k.x + Math.cos(h) * r, k.y + Math.sin(h) * r, k.m * 0.07, 0, Math.PI * 2);
+        c.fill();
+      }
+    });
+    c.globalAlpha = 1;
   }
 
   function stop() {
+    cancelAnimationFrame(beeld);
     soort = null;
-    ballonnen.slice().forEach(weg);
-    spel.innerHTML = '';
+    ballonnen = [];
+    knallen = [];
+    tekenLucht();
     opdracht.classList.add('verborgen');
   }
 
   function begin(s) {
     stop();
+    meet();
     soort = s;
     geknald = 0;
     doel = Kit.schud(KLEUREN)[0];
     vul = Kit.voortgang(TOTAAL / 2);
     zegOpdracht();
     for (let i = 0; i < 5; i++) nieuweBallon(spel.clientHeight * (0.5 + i * 0.15));
-    requestAnimationFrame((t) => { vorigeTijd = t; stap(t); });
+    vorigeTijd = performance.now();
+    beeld = requestAnimationFrame(stap);
   }
 
   Kit.slepen(spel, {
@@ -123,8 +177,7 @@
       }
       Kit.geluid.plop();
       ballonnen.splice(ballonnen.indexOf(b), 1);
-      b.el.classList.add('knal');
-      setTimeout(() => b.el.remove(), 160);
+      knallen.push({ x: b.nux, y: b.y, m: b.m, hex: b.kleur.hex, t: 0 });
       geknald++;
       vul(Math.floor(geknald / 2));
       if (geknald === TOTAAL) {
@@ -139,6 +192,8 @@
     beweeg: () => {},
     einde: () => {}
   });
+
+  Kit.bijDraaien(meet);
 
   const los = (hex, b) => '<span style="display:block;width:' + b + 'px;height:' + b * 1.25 + 'px;margin:2px">' + teken(hex) + '</span>';
   const rijtje = (html) => '<span class="rijtje">' + html + '</span>';

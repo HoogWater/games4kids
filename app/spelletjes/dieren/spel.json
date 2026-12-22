@@ -1,1 +1,11 @@
-{"naam": "Waar is de…", "kleur": "#8a5a36", "volgorde": 5}
+{
+  "naam": "Waar is de…",
+  "kleur": "#8a5a36",
+  "volgorde": 5,
+  "uitleg": [
+    "Luister goed: welk dier moet je zoeken?",
+    "Tik op dat dier.",
+    "[geluid] Nog een keer horen"
+  ],
+  "tip": "Staat het geluid in de app uit, dan staat het gezochte dier in beeld."
+}

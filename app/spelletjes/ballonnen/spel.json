@@ -1,1 +1,11 @@
-{"naam": "Ballonnen", "kleur": "#1f8fd1", "volgorde": 4}
+{
+  "naam": "Ballonnen",
+  "kleur": "#1f8fd1",
+  "volgorde": 4,
+  "uitleg": [
+    "Tik op de ballonnen om ze te laten knallen.",
+    "Bij de rode ballon zoek je steeds één kleur.",
+    "Bij de grote en de kleine knal je alleen de grote."
+  ],
+  "tip": "De kleur die je zoekt, staat ook in beeld en wisselt na vijf ballonnen."
+}
