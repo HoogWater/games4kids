@@ -1,1 +1,11 @@
-{"naam": "Letters", "kleur": "#1565a9", "volgorde": 11}
+{
+  "naam": "Letters",
+  "kleur": "#1565a9",
+  "volgorde": 11,
+  "uitleg": [
+    "Kies een letter of je naam.",
+    "Zet je vinger op de rode stip.",
+    "Volg de lijn tot het einde."
+  ],
+  "tip": "Eigen namen vul je in via het slotje in het menu."
+}

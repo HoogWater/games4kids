@@ -1,1 +1,14 @@
-{ "naam": "Tekenen", "kleur": "#d9431f", "volgorde": 3 }
+{
+  "naam": "Tekenen",
+  "kleur": "#d9431f",
+  "volgorde": 3,
+  "uitleg": [
+    "Kies een krijtje of een stempel en teken met je vinger.",
+    "[gum] Gummen",
+    "[ongedaan] Het laatste weer weghalen",
+    "[foto] Op een foto tekenen",
+    "[bewaar] Je tekening bewaren",
+    "[blad] Een nieuw blad. Tik twee keer."
+  ],
+  "tip": "De ronde stip maakt de lijn dunner of dikker. Van een bewaarde tekening kun je een puzzel maken."
+}

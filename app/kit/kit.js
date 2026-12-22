@@ -30,6 +30,8 @@
     stop: '<path d="M7 7h10v10H7z" fill="currentColor"/>',
     opneem: '<circle cx="12" cy="12" r="6.500" fill="currentColor"/>',
     oog: '<path d="M2.500 12Q12 1.500 21.500 12 12 22.500 2.500 12z"/><circle cx="12" cy="12" r="2.500" fill="currentColor"/>',
+    info: '<path d="M12 11v7"/><circle cx="12" cy="6" r="1.200" fill="currentColor"/>',
+    kruis: '<path d="M6 6l12 12M18 6 6 18"/>',
     terug: '<path d="M20 12H4M11 5l-7 7 7 7"/>'
   };
   Kit.icoon = (naam) =>
@@ -292,6 +294,14 @@
     window.addEventListener('mouseup', (e) => { if (muis) { muis = false; acties.einde(punt('muis', e)); } });
   };
 
+  // Zet el in één keer op zijn plek, zonder dat hij er vanuit linksboven naartoe glijdt.
+  Kit.zonderGlijden = function (el, zet) {
+    el.style.transition = 'none';
+    zet();
+    void el.offsetWidth; // laat de browser de plek verwerken
+    el.style.transition = '';
+  };
+
   /*
    * Dingen naar hun plek slepen. Elk ding: { el, b, h, thuis: {x, y}, doel: element }.
    * Een ding dat naast zijn doel landt, gaat terug naar huis.
@@ -300,6 +310,10 @@
   Kit.sleepspel = function (veld, dingen, doelen, bijRaak) {
     const hand = {};
     const zet = (d, x, y) => {
+      if (d.x === undefined) {
+        d.x = x;
+        return Kit.zonderGlijden(d.el, () => zet(d, x, y));
+      }
       d.x = x;
       d.y = y;
       d.el.style.width = d.b + 'px';
@@ -633,8 +647,69 @@
     laag.appendChild(Kit.knop('rond groot blauw', 'Naar het menu', Kit.icoon('huis'), () => Kit.ga('index.html')));
     document.body.appendChild(laag);
     // Wie nu op een knop in de balk tikt, hoeft de feestknoppen niet meer te zien.
-    document.querySelector('.balk').addEventListener('click', () => laag.remove());
+    // Pas na deze tik luisteren: het feest kan zelf door een knop in de balk begonnen zijn.
+    const balk = document.querySelector('.balk');
+    const weg = (e) => {
+      if (e.target.closest('.info')) return;
+      balk.removeEventListener('click', weg);
+      laag.remove();
+    };
+    setTimeout(() => balk.addEventListener('click', weg), 0);
   };
+
+  /* ---------- Uitleg achter de i-knop ---------- */
+
+  // De tekst komt uit spel.json. Begint een zin met [gum], dan staat dat icoon ervoor.
+  function toonUitleg(spel) {
+    const laag = Kit.maak('div', 'uitleg');
+    const kaart = Kit.maak('div', 'kaart-uitleg');
+    const sluit = () => {
+      if (window.speechSynthesis) speechSynthesis.cancel();
+      laag.remove();
+    };
+    const zinnen = spel.uitleg.map((z) => {
+      const m = /^\[(\w+)\] (.*)$/.exec(z);
+      return { icoon: m && paden[m[1]] ? m[1] : null, tekst: m ? m[2] : z };
+    });
+
+    const kop = Kit.maak('div', 'kop');
+    const titel = Kit.maak('h1');
+    titel.textContent = spel.naam;
+    kop.appendChild(titel);
+    if (Kit.kanZeggen()) {
+      kop.appendChild(Kit.knop('rond groen', 'Voorlezen', Kit.icoon('geluid'), () =>
+        Kit.zeg(zinnen.map((z) => z.tekst.replace(/[^.!?]$/, '$&.')).join(' '))));
+    }
+    kop.appendChild(Kit.knop('rond', 'Sluiten', Kit.icoon('kruis'), sluit));
+    kaart.appendChild(kop);
+
+    const tekst = Kit.maak('div', 'zinnen');
+    zinnen.forEach((z) => {
+      const p = Kit.maak('p', z.icoon ? 'met-icoon' : '', z.icoon ? '<i>' + Kit.icoon(z.icoon) + '</i>' : '');
+      p.appendChild(document.createTextNode(z.tekst));
+      tekst.appendChild(p);
+    });
+    if (spel.tip) {
+      const p = Kit.maak('p', 'tip-ouders', '<b>Voor ouders</b>');
+      p.appendChild(document.createTextNode(spel.tip));
+      tekst.appendChild(p);
+    }
+    kaart.appendChild(tekst);
+    laag.appendChild(kaart);
+    laag.addEventListener('click', (e) => { if (e.target === laag) sluit(); });
+    document.body.appendChild(laag);
+  }
+
+  function infoknop(balk) {
+    const script = document.createElement('script');
+    script.src = basis + 'spelletjes.js';
+    script.onload = () => {
+      const spel = APP.spelletjes.filter((s) => location.href.indexOf(basis + s.map) === 0)[0];
+      if (!spel || !spel.uitleg.length) return;
+      balk.appendChild(Kit.knop('rond info', 'Uitleg', Kit.icoon('info'), () => toonUitleg(spel)));
+    };
+    document.head.appendChild(script);
+  }
 
   /* ---------- Balk met de huisknop ---------- */
 
@@ -643,6 +718,7 @@
     if (balk) {
       balk.insertBefore(
         Kit.knop('rond blauw', 'Naar het menu', Kit.icoon('huis'), () => Kit.ga('index.html')), balk.firstChild);
+      if (location.href.indexOf(basis + 'spelletjes/') === 0) infoknop(balk);
     }
   });
 })();

@@ -1,1 +1,10 @@
-{"naam": "Schaduwen", "kleur": "#5a4b9c", "volgorde": 6}
+{
+  "naam": "Schaduwen",
+  "kleur": "#5a4b9c",
+  "volgorde": 6,
+  "uitleg": [
+    "Kijk goed naar de schaduwen.",
+    "Sleep elk plaatje naar zijn eigen schaduw."
+  ],
+  "tip": "Er zijn vier rondes, met drie of zes plaatjes."
+}

@@ -56,21 +56,10 @@
     .veld { padding-top: 10px; }
     .bakje { left: calc(76px + var(--links)); }
   }
-  @media (max-width: 520px) {
-    .balk .rond { width: 42px; height: 42px; }
-    .balk > * { margin-right: 7px; }
-  }
-  @media (max-width: 370px) {
-    .balk .rond { width: 35px; height: 35px; border-width: 2px; }
-  }
-  @media (orientation: landscape) and (max-height: 420px) {
-    .balk > * { margin: 0 0 7px; }
-    .balk .rond { width: 38px; height: 38px; }
-  }
 </style>
 </head>
 <body>
-<div class="balk" id="balk"><span class="duw"></span></div>
+<div class="balk druk" id="balk"><span class="duw"></span></div>
 <div class="veld"><div id="vel"><div id="papier"></div></div></div>
 <div class="bakje" id="bakje"></div>
 <div class="veld verborgen" id="fotokeuze" style="z-index:8;padding:0"><div class="keuze" style="background:#f3d9cd"><div class="platen" id="platen"></div></div></div>

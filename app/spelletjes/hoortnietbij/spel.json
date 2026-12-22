@@ -1,1 +1,10 @@
-{"naam": "Hoort niet bij", "kleur": "#b8336a", "volgorde": 10}
+{
+  "naam": "Hoort niet bij",
+  "kleur": "#b8336a",
+  "volgorde": 10,
+  "uitleg": [
+    "Kijk naar de vier plaatjes. Drie horen bij elkaar.",
+    "Tik op het plaatje dat er niet bij hoort."
+  ],
+  "tip": "Het gaat om dieren, voertuigen, fruit en kleren. Vraag eens waarom iets er niet bij hoort."
+}

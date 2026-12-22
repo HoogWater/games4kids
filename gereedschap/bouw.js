@@ -36,8 +36,9 @@ function zoekSpelletjes() {
     } catch (e) {
       fouten.push(hier + 'spel.json: ' + e.message);
     }
+    if (!Array.isArray(spel.uitleg)) fouten.push(hier + 'spel.json: "uitleg" ontbreekt, een lijst met zinnen voor de i-knop');
     if (!spel.naam) fouten.push(hier + 'spel.json: "naam" ontbreekt');
-    return { map: 'spelletjes/' + n + '/', naam: spel.naam, kleur: spel.kleur || '#1565a9', volgorde: spel.volgorde || 99 };
+    return { map: 'spelletjes/' + n + '/', naam: spel.naam, kleur: spel.kleur || '#1565a9', volgorde: spel.volgorde || 99, uitleg: spel.uitleg || [], tip: spel.tip || '' };
   }).sort((a, b) => a.volgorde - b.volgorde || String(a.naam).localeCompare(b.naam));
 }
 

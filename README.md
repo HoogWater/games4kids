@@ -45,7 +45,7 @@ Hoor je niets? Kijk of het apparaat op stil staat.
 ## Een spelletje toevoegen
 
 1. Kopieer de map `app/spelletjes/_sjabloon` naar bijvoorbeeld `app/spelletjes/ballonnen`.
-2. Pas `spel.json` aan: naam, kleur van het bord en volgorde in het menu.
+2. Pas `spel.json` aan: naam, kleur van het bord, volgorde in het menu en de uitleg voor de i-knop. `uitleg` is een lijst korte zinnen die ook voorgelezen worden; begin een zin met bijvoorbeeld `[oog]` om dat icoon ervoor te zetten. `tip` is voor ouders.
 3. Teken een `icoon.svg` (vierkant).
 4. Maak het spel in `index.html`.
 

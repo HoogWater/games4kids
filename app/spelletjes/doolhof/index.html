@@ -50,7 +50,7 @@
     auto = Kit.maak('div', 'ding', '<img src="' + Kit.ding('auto').src + '" alt="Auto">');
     spel.appendChild(huis);
     spel.appendChild(auto);
-    teken();
+    Kit.zonderGlijden(huis, () => Kit.zonderGlijden(auto, teken));
   }
 
   // Graaft gangen vanaf linksboven tot elk vakje bereikbaar is.
