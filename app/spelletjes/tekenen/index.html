@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Tekenen</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="../../kit/kit.css">
+<style>
+  body { background: #f3d9cd; }
+  .veld { padding: 0 10px 88px; }
+  #vel { position: relative; width: 100%; height: 100%; }
+  #papier {
+    position: absolute;
+    background: #fff;
+    border-radius: 6px;
+    box-shadow: 0 4px 0 rgba(23, 50, 77, 0.2);
+    overflow: hidden;
+    touch-action: none;
+  }
+  #papier canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+  .bakje {
+    position: absolute;
+    z-index: 5;
+    left: var(--links);
+    right: var(--rechts);
+    bottom: var(--onder);
+    height: 84px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    white-space: nowrap;
+    text-align: center;
+    padding: 13px 10px 0;
+  }
+  .bakje button { display: inline-block; vertical-align: top; width: 50px; height: 58px; margin: 0 4px; }
+  .krijt { position: relative; }
+  .krijt::before {
+    content: "";
+    position: absolute;
+    top: 10px;
+    left: 5px;
+    width: 40px;
+    height: 90px;
+    border-radius: 20px 20px 0 0;
+    background: currentColor;
+    border: 3px solid rgba(23, 50, 77, 0.25);
+    transition: transform 0.15s;
+  }
+  .krijt.gekozen::before { transform: translateY(-12px); border-color: var(--inkt); }
+  .stempel { font-size: 32px; line-height: 50px; border-radius: 14px; }
+  .stempel.gekozen { background: #fff; box-shadow: 0 0 0 4px var(--inkt); }
+  .gekozen.rond { background: #fff; color: var(--inkt); }
+  .dikte i { display: block; margin: auto; border-radius: 50%; background: currentColor; }
+  @media (orientation: landscape) {
+    .veld { padding-top: 10px; }
+    .bakje { left: calc(76px + var(--links)); }
+  }
+  @media (max-width: 520px) {
+    .balk .rond { width: 42px; height: 42px; }
+    .balk > * { margin-right: 7px; }
+  }
+  @media (max-width: 370px) {
+    .balk .rond { width: 35px; height: 35px; border-width: 2px; }
+  }
+  @media (orientation: landscape) and (max-height: 420px) {
+    .balk > * { margin: 0 0 7px; }
+    .balk .rond { width: 38px; height: 38px; }
+  }
+</style>
+</head>
+<body>
+<div class="balk" id="balk"><span class="duw"></span></div>
+<div class="veld"><div id="vel"><div id="papier"></div></div></div>
+<div class="bakje" id="bakje"></div>
+<div class="veld verborgen" id="fotokeuze" style="z-index:8;padding:0"><div class="keuze" style="background:#f3d9cd"><div class="platen" id="platen"></div></div></div>
+
+<script src="../../kit/kit.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const KLEUREN = ['#17324d', '#d9431f', '#f58220', '#ffc629', '#3fa34d', '#1f8fd1', '#7a4fb5', '#f28fb1', '#8a5a36'];
+  const STEMPELS = ['⭐️', '❤️', '🌸', '🚗', '🦋', '☀️'];
+  const DIKTES = [8, 18, 36];
+  const MAX_ONGEDAAN = 5;
+
+  let achter, voor, c;            // canvas met foto, canvas met tekening
+  let logisch, schaal;            // papiermaat in css-pixels bij het begin, pixels per css-pixel
+  let gereedschap = { kleur: KLEUREN[1] };
+  let dikte = 1;
+  let ongedaan = [];
+  let gewijzigd = false;
+  const vingers = {};
+
+  /* ---- Papier ---- */
+  function nieuwVel() {
+    const B = $('vel').clientWidth, H = $('vel').clientHeight;
+    logisch = { b: B, h: H };
+    schaal = Math.min(window.devicePixelRatio || 1, 1600 / Math.max(B, H));
+    $('papier').innerHTML = '';
+    achter = maakLaag();
+    voor = maakLaag();
+    c = voor.getContext('2d');
+    c.scale(schaal, schaal);
+    c.lineCap = c.lineJoin = 'round';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    ongedaan = [];
+    gewijzigd = false;
+    pas();
+    werkKnoppenBij();
+  }
+  function maakLaag() {
+    const laag = document.createElement('canvas');
+    laag.width = Math.round(logisch.b * schaal);
+    laag.height = Math.round(logisch.h * schaal);
+    $('papier').appendChild(laag);
+    return laag;
+  }
+  // Na draaien van het scherm blijft de tekening heel: het vel past zich in de ruimte.
+  function pas() {
+    const B = $('vel').clientWidth, H = $('vel').clientHeight;
+    const s = Math.min(B / logisch.b, H / logisch.h);
+    const st = $('papier').style;
+    st.width = logisch.b * s + 'px';
+    st.height = logisch.h * s + 'px';
+    st.left = (B - logisch.b * s) / 2 + 'px';
+    st.top = (H - logisch.h * s) / 2 + 'px';
+  }
+
+  function onthoud() {
+    const kopie = ongedaan.length >= MAX_ONGEDAAN ? ongedaan.shift() : document.createElement('canvas');
+    kopie.width = voor.width; // maakt ook leeg
+    kopie.height = voor.height;
+    kopie.getContext('2d').drawImage(voor, 0, 0);
+    ongedaan.push(kopie);
+    gewijzigd = true;
+    werkKnoppenBij();
+  }
+
+  /* ---- Tekenen ---- */
+  const opVel = (p) => {
+    const s = logisch.b / $('papier').clientWidth;
+    return { x: p.x * s, y: p.y * s };
+  };
+  function streep(van, midden, naar) {
+    c.globalCompositeOperation = gereedschap.gum ? 'destination-out' : 'source-over';
+    c.strokeStyle = gereedschap.kleur || '#000';
+    c.lineWidth = DIKTES[dikte] * (gereedschap.gum ? 1.8 : 1);
+    c.beginPath();
+    c.moveTo(van.x, van.y);
+    c.quadraticCurveTo(midden.x, midden.y, naar.x, naar.y);
+    c.stroke();
+    c.globalCompositeOperation = 'source-over';
+  }
+  Kit.slepen($('papier'), {
+    begin: (q) => {
+      const p = opVel(q);
+      if (!Object.keys(vingers).length) onthoud();
+      if (gereedschap.stempel) {
+        c.font = [44, 76, 120][dikte] + 'px "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+        c.fillStyle = '#000';
+        c.fillText(gereedschap.stempel, p.x, p.y);
+        Kit.geluid.toon(700 + Math.random() * 300, 0, 0.12, 'triangle', 0.15);
+      } else {
+        streep(p, p, { x: p.x + 0.1, y: p.y });
+      }
+      vingers[q.id] = { punt: p, midden: p };
+    },
+    beweeg: (q) => {
+      const v = vingers[q.id];
+      if (!v || gereedschap.stempel) return;
+      const p = opVel(q);
+      const midden = { x: (v.punt.x + p.x) / 2, y: (v.punt.y + p.y) / 2 };
+      streep(v.midden, v.punt, midden);
+      v.punt = p;
+      v.midden = midden;
+    },
+    einde: (q) => {
+      const v = vingers[q.id];
+      if (v && !gereedschap.stempel) streep(v.midden, v.punt, v.punt);
+      delete vingers[q.id];
+    }
+  });
+
+  /* ---- Knoppen ---- */
+  const knoppen = {};
+  const voegToe = (naam, label, icoon, doe) => {
+    knoppen[naam] = Kit.knop('rond', label, icoon, doe);
+    $('balk').appendChild(knoppen[naam]);
+  };
+  const stip = () => '<i style="width:' + [10, 19, 30][dikte] + 'px;height:' + [10, 19, 30][dikte] + 'px"></i>';
+
+  voegToe('dikte', 'Dikte', stip(), () => {
+    dikte = (dikte + 1) % DIKTES.length;
+    knoppen.dikte.innerHTML = stip();
+  });
+  knoppen.dikte.classList.add('dikte');
+  voegToe('gum', 'Gum', Kit.icoon('gum'), (el) => kies(el, { gum: true }));
+  voegToe('ongedaan', 'Ongedaan maken', Kit.icoon('ongedaan'), () => {
+    const vorige = ongedaan.pop();
+    if (!vorige) return;
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, voor.width, voor.height);
+    c.drawImage(vorige, 0, 0);
+    c.restore();
+    gewijzigd = true;
+    werkKnoppenBij();
+  });
+  voegToe('foto', 'Tekenen op een foto', Kit.icoon('foto'), () => {
+    $('fotokeuze').classList.toggle('verborgen');
+    if ($('fotokeuze').classList.contains('verborgen')) return;
+    Kit.toonPlaten($('platen'), (src) => src && Kit.laadPlaatje(src).then((img) => {
+      const b = img.naturalWidth, h = img.naturalHeight;
+      const s = Math.min(achter.width / b, achter.height / h);
+      const a = achter.getContext('2d');
+      a.clearRect(0, 0, achter.width, achter.height);
+      a.drawImage(img, (achter.width - b * s) / 2, (achter.height - h * s) / 2, b * s, h * s);
+      gewijzigd = true;
+      werkKnoppenBij();
+      $('fotokeuze').classList.add('verborgen');
+    }));
+  });
+  voegToe('bewaar', 'Bewaren', Kit.icoon('bewaar'), () => {
+    const doek = document.createElement('canvas');
+    doek.width = voor.width;
+    doek.height = voor.height;
+    const d = doek.getContext('2d');
+    d.fillStyle = '#fff';
+    d.fillRect(0, 0, doek.width, doek.height);
+    d.drawImage(achter, 0, 0);
+    d.drawImage(voor, 0, 0);
+    gewijzigd = false;
+    werkKnoppenBij();
+    Kit.album.bewaar(doek, 'tekening').then(() => {
+      Kit.geluid.goed();
+      knoppen.bewaar.innerHTML = Kit.icoon('vink');
+      setTimeout(() => { knoppen.bewaar.innerHTML = Kit.icoon('bewaar'); }, 1200);
+    }, () => {
+      gewijzigd = true;
+      werkKnoppenBij();
+      Kit.geluid.mis();
+    });
+  });
+  // Nieuw blad: de eerste tik laat de knop groen worden, pas de tweede wist.
+  let zeker = null;
+  const nietZeker = () => {
+    clearTimeout(zeker);
+    zeker = null;
+    knoppen.blad.classList.remove('groen');
+    knoppen.blad.innerHTML = Kit.icoon('blad');
+  };
+  voegToe('blad', 'Nieuw blad', Kit.icoon('blad'), () => {
+    if (!gewijzigd || zeker) {
+      nietZeker();
+      nieuwVel();
+    } else {
+      knoppen.blad.classList.add('groen');
+      knoppen.blad.innerHTML = Kit.icoon('vink');
+      zeker = setTimeout(nietZeker, 2500);
+    }
+  });
+
+  function werkKnoppenBij() {
+    if (!knoppen.blad) return;
+    knoppen.ongedaan.disabled = !ongedaan.length;
+    knoppen.bewaar.disabled = !gewijzigd;
+  }
+
+  function kies(el, wat) {
+    const oud = document.querySelector('.gekozen');
+    if (oud) oud.classList.remove('gekozen');
+    el.classList.add('gekozen');
+    gereedschap = wat;
+  }
+  KLEUREN.forEach((kleur, i) => {
+    const k = Kit.knop('krijt', 'Krijtje ' + (i + 1), '', (el) => kies(el, { kleur: kleur }));
+    k.style.color = kleur;
+    $('bakje').appendChild(k);
+    if (i === 1) k.classList.add('gekozen');
+  });
+  STEMPELS.forEach((s) => $('bakje').appendChild(Kit.knop('stempel', 'Stempel', s, (el) => kies(el, { stempel: s }))));
+
+  Kit.bijDraaien(pas);
+  nieuwVel();
+</script>
+</body>
+</html>

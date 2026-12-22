@@ -1,1 +1,60 @@
-# games4kids
+# Spelletjes
+
+Een app met spelletjes voor kinderen van 3 en 5, voor iPad en iPhone vanaf iOS 12. Werkt zonder internet, dus ook in de auto.
+
+Nu erin: **Puzzel**, **Memory** en **Tekenen**, alle drie ook met eigen foto's.
+
+## Online zetten (één keer)
+
+1. Ga in deze repo naar **Settings > Pages** en kies bij **Source** voor **GitHub Actions**.
+2. Zet de code op `main`. Na een minuut of twee staat de app op <https://hoogwater.github.io/games4kids/>.
+
+Daarna gaat elke wijziging op `main` vanzelf online.
+
+## Op een iPad of iPhone zetten
+
+1. Open het adres hierboven in **Safari**.
+2. Tik op **Deel** en kies **Zet op beginscherm**.
+3. Open de app via het nieuwe **icoon**, met wifi aan. Het icoon heeft een eigen opslag, los van Safari.
+4. Tik op het slotje rechtsonder en los de som op. Staat daar **Ja** bij *Klaar voor onderweg?*, dan werkt alles offline.
+5. Voeg op dezelfde pagina foto's toe.
+
+Controleer stap 4 voor een lange rit nog eens: iOS kan opgeslagen gegevens wissen als het apparaat vol raakt. Ook toegevoegde foto's en tekeningen kunnen dan verdwijnen. De originele foto's in de Foto's-app blijven staan.
+
+Hoor je niets? Kijk of het apparaat op stil staat.
+
+## Een spelletje toevoegen
+
+1. Kopieer de map `app/spelletjes/_sjabloon` naar bijvoorbeeld `app/spelletjes/ballonnen`.
+2. Pas `spel.json` aan: naam, kleur van het bord en volgorde in het menu.
+3. Teken een `icoon.svg` (vierkant).
+4. Maak het spel in `index.html`.
+
+Het menu en de offline-opslag vinden de nieuwe map vanzelf. Plaatjes en geluiden mogen gewoon in dezelfde map.
+
+Lokaal bekijken, met Node 18 of nieuwer en zonder extra pakketten:
+
+```
+node gereedschap/bouw.js --bekijk
+```
+
+### Bouwstenen uit `Kit`
+
+| Wat | Hoe |
+| --- | --- |
+| Confetti, muziek en "nog een keer" | `Kit.feest(opnieuw)` |
+| Geluidjes | `Kit.geluid.goed()`, `.mis()`, `.tik()`, `.toon(hz, na, duur)` |
+| Een woord uitspreken | `Kit.zeg('koe')` |
+| Slepen, ook met meer vingers | `Kit.slepen(el, { begin, beweeg, einde })` |
+| Plaatje laten kiezen (foto's en platen) | `Kit.toonPlaten(el, (src) => { })` |
+| Alle eigen foto's | `Kit.album.lijst('foto')` |
+| Knop met icoon | `Kit.knop('rond groen', 'Label', Kit.icoon('vink'), bijTik)` |
+| Lijst door elkaar | `Kit.schud(lijst)` |
+
+### Let op iOS 12
+
+Oude Safari-versies kennen veel nieuwe code niet, zoals `?.`, `??`, Pointer Events, `gap` in een flexbox en `aspect-ratio`. De bouwstap stopt met een melding als hij zoiets vindt. Hij kent niet alles, dus probeer een nieuw spel altijd op het oudste apparaat.
+
+## Privacy
+
+Foto's en tekeningen blijven op het apparaat en worden nergens heen gestuurd. Deze repo is openbaar: zet er dus geen foto's of namen van de kinderen in. Tekenen bewaart de laatste 60 tekeningen.

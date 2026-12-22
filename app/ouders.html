@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Voor ouders</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="kit/kit.css">
+<style>
+  body { background: var(--papier); }
+  .som { max-width: 300px; margin: 0 auto; text-align: center; }
+  .som p { margin: 0 0 8px; font-size: 24px; }
+  .som output { display: block; height: 48px; font-size: 34px; }
+  .toetsen { display: grid; grid-template-columns: repeat(5, 1fr); grid-gap: 10px; }
+  .toetsen button { height: 52px; border-radius: 12px; background: var(--blauw); color: #fff; font-size: 24px; }
+  .inhoud { max-width: 760px; margin: 0 auto; }
+  h1 { margin: 6px 0 12px; font-size: 28px; }
+  h2 { margin: 30px 0 6px; font-size: 21px; }
+  p { margin: 0 0 12px; font-family: "Helvetica Neue", Arial, sans-serif; font-size: 17px; }
+  .breed {
+    position: relative;
+    display: inline-block;
+    overflow: hidden;
+    padding: 12px 20px;
+    border-radius: 12px;
+    background: var(--blauw);
+    color: #fff;
+  }
+  .breed input { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; font-size: 40px; }
+  .album { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); grid-gap: 14px; margin-top: 16px; }
+  .album .foto { height: 100px; border-radius: 12px 12px 0 0; background: #dfe7ec center / cover no-repeat; }
+  .album .doen { display: flex; background: #e6edf1; border-radius: 0 0 12px 12px; }
+  .album .doen button { flex: 1; height: 46px; }
+  .album .icoon { width: 24px; height: 24px; }
+  .stand { padding: 12px 16px; border-radius: 12px; background: #fff0c2; }
+  .stand.klaar { background: #d2f0df; }
+</style>
+</head>
+<body>
+<div class="balk"></div>
+<div class="veld">
+  <div class="keuze">
+    <div class="som" id="som">
+      <p id="vraag"></p>
+      <output id="antwoord"></output>
+      <div class="toetsen" id="toetsen"></div>
+    </div>
+
+    <div class="inhoud verborgen" id="inhoud">
+      <h1>Voor ouders</h1>
+
+      <h2>Klaar voor onderweg?</h2>
+      <p class="stand" id="stand">Even kijken…</p>
+
+      <h2>Foto’s</h2>
+      <p>Foto’s die je hier toevoegt, zijn te gebruiken in alle spelletjes. Ze blijven op dit apparaat.</p>
+      <label class="breed"><span id="kiestekst">Foto’s toevoegen</span>
+        <input type="file" id="kies" accept="image/*" multiple>
+      </label>
+      <p id="melding" role="status"></p>
+      <div class="album" id="album"></div>
+
+      <h2>Geluid</h2>
+      <button class="breed" id="geluid" type="button"></button>
+
+      <h2>In de app blijven</h2>
+      <p>Zet op de iPad of iPhone Begeleide toegang aan (Instellingen, Toegankelijkheid). Open de app en druk drie keer op de thuisknop of zijknop. De kinderen kunnen dan niet naar andere apps.</p>
+      <p id="versie"></p>
+    </div>
+  </div>
+</div>
+
+<script src="kit/kit.js"></script>
+<script src="spelletjes.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  // Slotje: een tafelsom die een kleuter nog niet kan maken.
+  let a, b, getypt;
+  function nieuweSom() {
+    a = 6 + Math.floor(Math.random() * 4);
+    b = 3 + Math.floor(Math.random() * 7);
+    getypt = '';
+    $('vraag').textContent = 'Hoeveel is ' + a + ' × ' + b + '?';
+    $('antwoord').textContent = '';
+  }
+  [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].forEach((n) => {
+    const k = Kit.knop('', String(n), String(n), () => {
+      getypt += n;
+      $('antwoord').textContent = getypt;
+      if (getypt === String(a * b)) {
+        $('som').classList.add('verborgen');
+        $('inhoud').classList.remove('verborgen');
+        toonAlbum();
+        toonStand();
+      } else if (getypt.length >= 2) {
+        Kit.geluid.mis();
+        setTimeout(nieuweSom, 400);
+      }
+    });
+    $('toetsen').appendChild(k);
+  });
+  nieuweSom();
+
+  function toonAlbum() {
+    return Kit.album.lijst().then((lijst) => {
+      $('album').innerHTML = '';
+      lijst.forEach((r) => {
+        const kaart = Kit.maak('div');
+        const foto = Kit.maak('div', 'foto');
+        foto.style.backgroundImage = 'url("' + r.klein + '")';
+        const doen = Kit.maak('div', 'doen');
+        doen.appendChild(Kit.knop('', 'Draaien', Kit.icoon('draai'), (k) => {
+          k.disabled = true;
+          Kit.album.draai(r.id, r.soort).then(toonAlbum);
+        }));
+        doen.appendChild(Kit.knop('', 'Verwijderen', Kit.icoon('weg'), () => {
+          if (confirm('Deze ' + r.soort + ' uit de app verwijderen?')) Kit.album.verwijder(r.id).then(toonAlbum);
+        }));
+        kaart.appendChild(foto);
+        kaart.appendChild(doen);
+        $('album').appendChild(kaart);
+      });
+    });
+  }
+
+  $('kies').addEventListener('change', (e) => {
+    const bestanden = Array.prototype.slice.call(e.target.files);
+    let mislukt = 0;
+    // Eén voor één, anders raakt een oud apparaat door zijn geheugen heen.
+    bestanden.reduce((vorige, bestand, i) => vorige.then(() => {
+      $('melding').textContent = 'Foto ' + (i + 1) + ' van ' + bestanden.length + '…';
+      return Kit.album.voegToe(bestand).catch(() => { mislukt++; });
+    }), Promise.resolve()).then(() => {
+      $('melding').textContent = mislukt
+        ? mislukt + ' foto(’s) konden niet worden toegevoegd. Staat de foto nog in iCloud? Open hem dan eerst in Foto’s.'
+        : '';
+      e.target.value = '';
+      toonAlbum();
+    });
+  });
+
+  function toonGeluid() {
+    $('geluid').textContent = Kit.geluid.isAan() ? 'Geluid staat aan' : 'Geluid staat uit';
+  }
+  $('geluid').addEventListener('click', () => {
+    Kit.geluid.zet(!Kit.geluid.isAan());
+    toonGeluid();
+    Kit.geluid.tik();
+  });
+  toonGeluid();
+
+  // Telt of alle bestanden van deze versie echt op het apparaat staan.
+  function toonStand() {
+    const el = $('stand');
+    if (!('serviceWorker' in navigator) || !window.caches) {
+      el.textContent = 'Deze browser kan de spelletjes niet offline bewaren.';
+      return;
+    }
+    if (navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage('controleer');
+    caches.open('spelletjes-' + APP.versie).then((c) => c.keys()).then((k) => {
+      if (k.length >= APP.bestanden && navigator.serviceWorker.controller) {
+        el.className = 'stand klaar';
+        el.textContent = 'Ja. Alle spelletjes staan op dit apparaat en werken zonder internet.';
+      } else {
+        el.className = 'stand';
+        el.textContent = 'Nog niet. ' + k.length + ' van ' + APP.bestanden + ' bestanden opgehaald. Laat wifi aan staan.';
+        setTimeout(toonStand, 2000);
+      }
+    });
+  }
+  $('versie').textContent = 'Versie ' + APP.versie;
+</script>
+</body>
+</html>
