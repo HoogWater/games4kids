@@ -2,7 +2,7 @@
 
 Een app met spelletjes voor kinderen van 3 en 5, voor iPad en iPhone vanaf iOS 12. Werkt zonder internet, dus ook in de auto.
 
-Nu erin, 16 spelletjes:
+Nu erin, 17 spelletjes:
 
 | Spel | Wat doe je |
 | --- | --- |
@@ -13,6 +13,7 @@ Nu erin, 16 spelletjes:
 | Doolhof | Rij de auto naar huis, elke keer een nieuw doolhof |
 | Stippen | Van 1 naar 9 tot 16 |
 | Hoort niet bij | Welke van de vier is anders? |
+| Verschillen | Zoek er 3, 5 of 7 op steeds nieuwe prenten |
 | Letters | Hoofdletters en eigen namen overtrekken |
 | Autobingo | Tik aan wat je buiten ziet; de kaart blijft bewaard |
 | Muziek | Xylofoon en trommels, met opnemen |

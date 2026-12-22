@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Verschillen</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="../../kit/kit.css">
+<style>
+  :root { --vloer: #cdeaec; }
+  .prent { position: absolute; overflow: hidden; border: 5px solid #fff; border-radius: 16px; background: #fff; box-shadow: 0 4px 0 rgba(23, 50, 77, 0.2); }
+  .prent > svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+  .prent img { position: absolute; pointer-events: none; }
+  .ring { position: absolute; border: 5px solid var(--rood); border-radius: 50%; box-shadow: 0 0 0 3px #fff; pointer-events: none; animation: ring 0.4s; }
+  .ring.tip { border-color: var(--geel); animation: tip 1.6s both; }
+  .kruis { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; color: var(--rood); pointer-events: none; animation: kruis 0.7s both; }
+  @keyframes ring { from { transform: scale(2); opacity: 0; } }
+  @keyframes tip { 0%, 100% { opacity: 0; } 20%, 60% { opacity: 1; } 40% { opacity: 0.3; } }
+  @keyframes kruis { from { opacity: 1; } to { opacity: 0; } }
+  .tegel .rondje { display: block; width: 24px; height: 24px; margin: 4px; border: 5px solid #fff; border-radius: 50%; }
+</style>
+</head>
+<body>
+<div class="balk"></div>
+<div class="veld">
+  <div class="vol" id="spel"></div>
+</div>
+
+<script src="../../kit/kit.js"></script>
+<script>
+  const spel = document.getElementById('spel');
+  const B = 400, H = 300; // maat van een prent in eigen eenheden
+
+  /*
+   * Elke prent wordt ter plekke samengesteld. Een niveau bepaalt hoeveel dingen erop staan,
+   * hoeveel verschillen er zijn en welke soorten verschil mogen meedoen.
+   */
+  const NIVEAUS = [
+    { naam: 'Makkelijk', aantal: 3, dingen: 8, soorten: ['weg', 'anders', 'kleur'], klein: 0.6 },
+    { naam: 'Gewoon', aantal: 5, dingen: 12, soorten: ['weg', 'anders', 'kleur', 'klein', 'kop'], klein: 0.62 },
+    { naam: 'Moeilijk', aantal: 7, dingen: 16, soorten: ['weg', 'kleur', 'klein', 'spiegel', 'scheef'], klein: 0.72 }
+  ];
+
+  // Niet elk verschil valt op bij elk ding: een appel in spiegelbeeld ziet er bijna hetzelfde uit.
+  const KLEURBAAR = ['auto', 'bus', 'vrachtwagen', 'tractor', 'motor', 'boot', 'huis', 'appel', 'peer', 'trui', 'broek', 'sok', 'muts',
+    'vogel', 'kikker', 'varken', 'aardbei', 'sinaasappel', 'druiven', 'banaan', 'kat', 'leeuw', 'boom'];
+  const SPIEGELBAAR = ['bus', 'vrachtwagen', 'trein', 'vliegtuig', 'tractor', 'boot', 'motor', 'vogel', 'schaap',
+    'banaan', 'sok', 'tankstation', 'kerk', 'koe', 'hond'];
+
+  const bloem = (k) => 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">' +
+    '<path d="M100 100v90M100 160q30-34 50-20-14 34-50 20" fill="#3fa34d" stroke="#3fa34d" stroke-width="10"/>' +
+    [0, 72, 144, 216, 288].map((h) => '<circle cx="100" cy="42" r="27" fill="' + k + '" transform="rotate(' + h + ' 100 76)"/>').join('') +
+    '<circle cx="100" cy="76" r="18" fill="' + (k === '#ffc629' ? '#8a5a36' : '#ffc629') + '"/></svg>');
+  const BLOEMEN = { bloemrood: '#d9431f', bloemroze: '#f28fb1', bloempaars: '#7a4fb5', bloemgeel: '#ffc629' };
+  const bron = (id) => (BLOEMEN[id] ? bloem(BLOEMEN[id]) : Kit.ding(id).src);
+
+  const buiten = (lucht, ver, dichtbij, extra) =>
+    '<path fill="' + lucht + '" d="M0 0h400v300H0z"/>' + extra +
+    '<path fill="' + ver + '" d="M0 138q90-34 200-12t200-10v190H0z"/>' +
+    '<path fill="#6b7680" d="M0 172h400v48H0z"/><path stroke="#fff" stroke-width="4" stroke-dasharray="22 18" d="M0 196h400"/>' +
+    '<path fill="' + dichtbij + '" d="M0 220h400v80H0z"/>';
+  const LANDSCHAP = [
+    { ids: ['wolk', 'vogel', 'vliegtuig'], y: 38, maat: 58 },
+    { ids: ['molen', 'windmolen', 'kerk', 'huis', 'boom', 'tankstation', 'stoplicht'], y: 116, maat: 78 },
+    { ids: ['auto', 'bus', 'vrachtwagen', 'tractor', 'motor', 'fiets', 'geleauto'], y: 186, maat: 66 },
+    { ids: ['koe', 'schaap', 'varken', 'hond', 'kat', 'kikker', 'konijn', 'bloemrood', 'bloemroze', 'bloempaars', 'bloemgeel'], y: 260, maat: 62 }
+  ];
+  const vlokken = () => {
+    let s = '';
+    for (let i = 0; i < 30; i++) s += '<circle cx="' + (i * 67 % 400) + '" cy="' + (i * 41 % 150) + '" r="' + (2 + i % 3) + '" fill="#fff"/>';
+    return s;
+  };
+  const PLEKKEN = [
+    { achter: buiten('#c5e8f6', '#95cc6c', '#7fb95a', '<circle cx="372" cy="22" r="34" fill="#ffc629"/>'), rijen: LANDSCHAP },
+    { achter: buiten('#f9cfa0', '#c9b45c', '#b39a48', '<circle cx="300" cy="118" r="40" fill="#f58220"/>'), rijen: LANDSCHAP },
+    { achter: buiten('#5b86a6', '#d3e2ec', '#b4cbdb', vlokken()), rijen: LANDSCHAP },
+    { // Kast met planken
+      achter: '<path fill="#edcb94" d="M0 0h400v300H0z"/><path fill="#8a5a36" d="M0 70h400v7H0zM0 143h400v7H0zM0 216h400v7H0zM0 290h400v10H0z"/>',
+      rijen: [
+        { ids: ['appel', 'peer', 'banaan', 'aardbei', 'druiven', 'sinaasappel'], y: 40, maat: 58 },
+        { ids: ['auto', 'bus', 'trein', 'boot', 'vliegtuig', 'tractor', 'motor'], y: 113, maat: 62 },
+        { ids: ['kat', 'beer', 'leeuw', 'uil', 'pinguin', 'konijn', 'kikker', 'koe'], y: 184, maat: 60 },
+        { ids: ['trui', 'broek', 'sok', 'muts'], y: 257, maat: 62 }
+      ]
+    }
+  ];
+
+  let niveau = null, dingen = [], prenten = [], vul, missers = 0, klok, vorigePlek = null;
+
+  const tipknop = Kit.knop('rond verborgen', 'Tip', Kit.icoon('oog'), tip);
+  document.querySelector('.balk').appendChild(tipknop);
+
+  /* ---- Prent samenstellen ---- */
+  function stelSamen(n) {
+    const plek = Kit.schud(PLEKKEN.filter((p) => p !== vorigePlek))[0];
+    vorigePlek = plek;
+    const uit = [];
+    const perRij = n.dingen / plek.rijen.length;
+    plek.rijen.forEach((rij) => {
+      const keus = Kit.schud(rij.ids);
+      const aantal = Math.min(perRij, keus.length);
+      const vak = B / aantal;
+      const maat = Math.min(rij.maat * (n.dingen < 10 ? 1.12 : 1), vak * 0.94);
+      for (let i = 0; i < aantal; i++) {
+        const speling = Math.max(0, vak - maat) * 0.7;
+        uit.push({ id: keus[i], over: keus.slice(aantal), maat: maat, y: rij.y, x: vak * (i + 0.5) + (Math.random() - 0.5) * speling });
+      }
+    });
+    return { achter: plek.achter, dingen: uit };
+  }
+
+  const KAN = {
+    weg: () => true,
+    anders: (d) => d.over.length > 0,
+    kleur: (d) => KLEURBAAR.indexOf(d.id) >= 0,
+    klein: (d) => d.id !== 'windmolen',
+    spiegel: (d) => SPIEGELBAAR.indexOf(d.id) >= 0,
+    kop: (d) => d.id !== 'wolk',
+    scheef: (d) => ['wolk', 'windmolen', 'sinaasappel'].indexOf(d.id) < 0
+  };
+
+  // Deelt de soorten om de beurt uit, zodat een prent afwisselend is.
+  function maakVerschillen(lijst, n) {
+    const soorten = Kit.schud(n.soorten);
+    const vrij = Kit.schud(lijst);
+    for (let i = 0, gelukt = 0; gelukt < n.aantal; i++) {
+      const soort = soorten[i % soorten.length];
+      const d = vrij.filter((q) => !q.soort && KAN[soort](q))[0];
+      if (!d) continue;
+      d.soort = soort;
+      if (soort === 'anders') {
+        d.ander = d.over[0];
+        // Hetzelfde ding mag niet twee keer als vervanger opduiken.
+        lijst.forEach((q) => { q.over = q.over.filter((id) => id !== d.ander); });
+      }
+      gelukt++;
+    }
+  }
+
+  function plaats(prent, d, anders) {
+    if (anders && d.soort === 'weg') return;
+    const img = new Image();
+    img.src = bron(anders && d.soort === 'anders' ? d.ander : d.id);
+    img.alt = '';
+    let maat = d.maat, y = d.y;
+    if (anders) {
+      if (d.soort === 'klein') maat *= niveau.klein;
+      const draai = { spiegel: 'scaleX(-1)', kop: 'rotate(180deg)', scheef: 'rotate(28deg)' }[d.soort];
+      if (draai) img.style.webkitTransform = img.style.transform = draai;
+      if (d.soort === 'kleur') img.style.webkitFilter = img.style.filter = 'hue-rotate(150deg)';
+    }
+    img.style.width = maat / B * 100 + '%';
+    img.style.height = maat / H * 100 + '%';
+    img.style.left = (d.x - maat / 2) / B * 100 + '%';
+    img.style.top = (y - maat / 2) / H * 100 + '%';
+    prent.appendChild(img);
+  }
+
+  function begin(n) {
+    stop();
+    niveau = n;
+    const plaat = stelSamen(n);
+    dingen = plaat.dingen;
+    maakVerschillen(dingen, n);
+    const wissel = Math.random() < 0.5; // de verschillen zitten niet altijd in dezelfde prent
+    prenten = [wissel, !wissel].map((anders) => {
+      const el = Kit.maak('div', 'prent', '<svg viewBox="0 0 400 300" preserveAspectRatio="none">' + plaat.achter + '</svg>');
+      dingen.forEach((d) => plaats(el, d, anders));
+      el.addEventListener('click', (e) => tik(el, e));
+      spel.appendChild(el);
+      return el;
+    });
+    vul = Kit.voortgang(n.aantal);
+    tipknop.classList.remove('verborgen');
+    schik();
+  }
+
+  function stop() {
+    clearTimeout(klok);
+    niveau = null;
+    dingen = [];
+    prenten = [];
+    missers = 0;
+    spel.innerHTML = '';
+    tipknop.classList.add('verborgen');
+  }
+
+  /* ---- Zoeken ---- */
+  const teVinden = () => dingen.filter((d) => d.soort && !d.gevonden);
+
+  function ring(d, klas) {
+    return prenten.map((el) => {
+      const r = Kit.maak('div', 'ring ' + (klas || ''));
+      const m = d.maat * 1.16;
+      r.style.width = m / B * 100 + '%';
+      r.style.height = m / H * 100 + '%';
+      r.style.left = (d.x - m / 2) / B * 100 + '%';
+      r.style.top = (d.y - m / 2) / H * 100 + '%';
+      el.appendChild(r);
+      return r;
+    });
+  }
+
+  function tik(el, e) {
+    if (!teVinden().length) return;
+    const r = el.getBoundingClientRect();
+    const x = (e.clientX - r.left - el.clientLeft) / el.clientWidth * B;
+    const y = (e.clientY - r.top - el.clientTop) / el.clientHeight * H;
+    // Kleine vingers mogen er wat naast zitten: op het scherm is een doel minstens 44 punten breed.
+    const straal = (d) => Math.max(d.maat * 0.55, 22 * B / el.clientWidth);
+    const afstand = (d) => Math.hypot(d.x - x, d.y - y);
+    const raak = dingen.filter((d) => afstand(d) < straal(d)).sort((a, b) => afstand(a) - afstand(b))[0];
+    if (raak && raak.gevonden) return;
+    if (!raak || !raak.soort) {
+      Kit.geluid.mis();
+      const k = Kit.maak('div', 'kruis', '<svg viewBox="0 0 24 24"><path d="M4 4l16 16M20 4L4 20" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg>');
+      k.style.left = x / B * 100 + '%';
+      k.style.top = y / H * 100 + '%';
+      el.appendChild(k);
+      setTimeout(() => k.remove(), 700);
+      if (++missers >= 5) tip(); // wie vastloopt, krijgt vanzelf hulp
+      return;
+    }
+    missers = 0;
+    raak.gevonden = true;
+    ring(raak);
+    Kit.geluid.goed();
+    vul(dingen.filter((d) => d.gevonden).length);
+    if (teVinden().length) return;
+    const n = niveau;
+    klok = setTimeout(() => Kit.feest(() => begin(n)), 700);
+  }
+
+  function tip() {
+    const d = Kit.schud(teVinden())[0];
+    missers = 0;
+    if (!d) return;
+    ring(d, 'tip').forEach((r) => setTimeout(() => r.remove(), 1600));
+  }
+
+  // Naast of onder elkaar, net wat de grootste prenten geeft.
+  function schik() {
+    const b = spel.clientWidth - 16, h = spel.clientHeight - 16, gat = 12;
+    const naast = Math.min((b - gat) / 2, h * B / H), onder = Math.min(b, (h - gat) / 2 * B / H);
+    const m = Math.max(naast, onder), mh = m * H / B, opEenRij = naast >= onder;
+    const x = 8 + (b - (opEenRij ? 2 * m + gat : m)) / 2, y = 8 + (h - (opEenRij ? mh : 2 * mh + gat)) / 2;
+    prenten.forEach((el, i) => {
+      el.style.width = m + 'px';
+      el.style.height = mh + 'px';
+      el.style.left = x + (opEenRij ? i * (m + gat) : 0) + 'px';
+      el.style.top = y + (opEenRij ? 0 : i * (mh + gat)) + 'px';
+    });
+  }
+  Kit.bijDraaien(schik);
+
+  Kit.keuzes(NIVEAUS.map((n, i) => ({
+    label: n.naam + ', ' + n.aantal + ' verschillen', kleur: ['#00875a', '#1565a9', '#d9431f'][i],
+    html: '<span class="rijtje">' + new Array(n.aantal + 1).join('<i class="rondje"></i>') + '</span>',
+    doe: () => begin(n)
+  })), stop);
+</script>
+</body>
+</html>
