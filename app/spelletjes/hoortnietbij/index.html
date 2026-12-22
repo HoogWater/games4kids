@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Hoort niet bij</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="../../kit/kit.css">
+<style>
+  :root { --vloer: #f6d5e2; }
+  .kaart { position: absolute; border: 6px solid #fff; border-radius: 22px; background: #fffdf6; box-shadow: 0 4px 0 rgba(23, 50, 77, 0.2); }
+  .kaart img { display: block; width: 88%; height: 88%; margin: 6%; pointer-events: none; }
+  .kaart.goed { border-color: var(--geel); background: #fff3c4; }
+</style>
+</head>
+<body>
+<div class="balk"></div>
+<div class="veld">
+  <div class="vol" id="spel"></div>
+</div>
+
+<script src="../../kit/kit.js"></script>
+<script>
+  const spel = document.getElementById('spel');
+  const GROEPEN = { dier: 'dieren', voertuig: 'dingen om mee te reizen', fruit: 'fruit', kleren: 'kleren' };
+  const RONDES = 8;
+  const van = (soort) => Kit.schud(Kit.dingen.filter((d) => d.soort === soort));
+  let kaarten = [], ronde = 0, open = false;
+  let vul, vorige = '';
+
+  function begin() {
+    ronde = 0;
+    vul = Kit.voortgang(RONDES);
+    nieuweRonde();
+  }
+
+  function nieuweRonde() {
+    spel.innerHTML = '';
+    const soorten = Kit.schud(Object.keys(GROEPEN).filter((s) => s !== vorige));
+    vorige = soorten[0];
+    const vreemd = van(soorten[1])[0];
+    kaarten = Kit.schud(van(soorten[0]).slice(0, 3).concat(vreemd)).map((d) => {
+      const el = Kit.maak('button', 'kaart', '<img src="' + d.src + '" alt="">');
+      el.setAttribute('aria-label', d.naam);
+      el.addEventListener('click', () => kies(d, d === vreemd, el));
+      spel.appendChild(el);
+      return el;
+    });
+    open = true;
+    schik();
+    if (ronde === 0) Kit.zeg('Wat hoort er niet bij?');
+  }
+
+  function kies(d, goed, el) {
+    if (!open) return;
+    if (!goed) {
+      Kit.geluid.mis();
+      el.classList.remove('schud');
+      void el.offsetWidth; // start de animatie opnieuw
+      el.classList.add('schud');
+      Kit.zeg(d.naam);
+      return;
+    }
+    open = false;
+    el.classList.add('goed', 'hup');
+    Kit.geluid.goed();
+    Kit.zeg('Ja! De rest is ' + GROEPEN[vorige]);
+    vul(++ronde);
+    setTimeout(() => {
+      if (ronde === RONDES) Kit.feest(begin);
+      else nieuweRonde();
+    }, 2000);
+  }
+
+  function schik() {
+    const r = Kit.raster(4, spel.clientWidth - 16, spel.clientHeight - 16, 300);
+    const m = r.maat * 0.9;
+    kaarten.forEach((el, i) => {
+      const p = r.plek(i);
+      el.style.width = el.style.height = m + 'px';
+      el.style.left = 8 + p.x - m / 2 + 'px';
+      el.style.top = 8 + p.y - m / 2 + 'px';
+    });
+  }
+  Kit.bijDraaien(schik);
+  begin();
+</script>
+</body>
+</html>

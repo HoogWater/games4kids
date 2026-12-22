@@ -9,10 +9,21 @@ function haal(cache, pad) {
   });
 }
 
+// Haalt op wat nog ontbreekt, een paar tegelijk. Valt de wifi weg, dan gaat het later verder.
+function vul(cache) {
+  const rij = BESTANDEN.slice();
+  const volgende = () => {
+    const pad = rij.shift();
+    if (!pad) return Promise.resolve();
+    return cache.match(pad).then((uit) => uit || haal(cache, pad)).then(volgende);
+  };
+  return Promise.all([1, 2, 3, 4, 5, 6].map(volgende));
+}
+
 self.addEventListener('install', (e) => {
   e.waitUntil(
     caches.open(CACHE)
-      .then((cache) => Promise.all(BESTANDEN.map((pad) => haal(cache, pad))))
+      .then(vul)
       .then(() => self.skipWaiting())
   );
 });
@@ -39,6 +50,5 @@ self.addEventListener('fetch', (e) => {
 // iOS kan opgeslagen bestanden wissen. Vul dan aan wat ontbreekt.
 self.addEventListener('message', (e) => {
   if (e.data !== 'controleer') return;
-  e.waitUntil(caches.open(CACHE).then((cache) => Promise.all(BESTANDEN.map((pad) =>
-    cache.match(pad).then((uit) => uit || haal(cache, pad))))).catch(() => {}));
+  e.waitUntil(caches.open(CACHE).then(vul).catch(() => {}));
 });

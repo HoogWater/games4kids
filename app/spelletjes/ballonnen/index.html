@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Ballonnen</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="../../kit/kit.css">
+<style>
+  #spel { overflow: hidden; }
+  .ballon { position: absolute; top: 0; left: 0; pointer-events: none; will-change: transform; }
+  .ballon svg { display: block; width: 100%; height: 100%; }
+  .ballon.knal svg { transform: scale(1.5); opacity: 0; transition: transform 0.14s, opacity 0.14s; }
+  .opdracht { width: 44px; height: 54px; }
+</style>
+</head>
+<body>
+<div class="balk"></div>
+<div class="veld">
+  <div class="vol" id="spel"></div>
+</div>
+
+<script src="../../kit/kit.js"></script>
+<script>
+  const spel = document.getElementById('spel');
+  const KLEUREN = [
+    { hex: '#d9431f', naam: 'rode' }, { hex: '#ffc629', naam: 'gele' },
+    { hex: '#3fa34d', naam: 'groene' }, { hex: '#7a4fb5', naam: 'paarse' }
+  ];
+  const TOTAAL = 20;
+
+  let soort = null; // 'alles', 'kleur' of 'groot'; null = niet aan het spelen
+  let ballonnen = [], geknald = 0, doel = KLEUREN[0], vul, vorigeTijd = 0;
+
+  const teken = (hex) =>
+    '<svg viewBox="0 0 100 125"><path d="M50 98q-8 12 2 26" fill="none" stroke="#fff" stroke-width="2.5"/>' +
+    '<path d="M42 104l8-12 8 12z" fill="' + hex + '"/><ellipse cx="50" cy="50" rx="42" ry="48" fill="' + hex + '"/>' +
+    '<ellipse cx="34" cy="32" rx="7" ry="12" fill="#fff" opacity="0.5" transform="rotate(22 34 32)"/></svg>';
+
+  const opdracht = Kit.maak('div', 'opdracht verborgen');
+  document.querySelector('.balk').appendChild(opdracht);
+
+  function zegOpdracht() {
+    if (soort === 'kleur') {
+      opdracht.innerHTML = teken(doel.hex);
+      Kit.zeg('Knal de ' + doel.naam + ' ballonnen!');
+    }
+    if (soort === 'groot') Kit.zeg('Knal de grote ballonnen!');
+    opdracht.classList.toggle('verborgen', soort !== 'kleur');
+  }
+
+  const isGoed = (b) => soort === 'alles' || (soort === 'kleur' ? b.kleur === doel : b.groot);
+
+  function nieuweBallon(y) {
+    const B = spel.clientWidth, H = spel.clientHeight;
+    const basis = Math.min(150, Math.max(84, Math.min(B, H) * 0.24));
+    // Zorg dat er altijd genoeg goede ballonnen zijn.
+    const goed = Math.random() < 0.6;
+    const b = { kleur: goed ? doel : Kit.schud(KLEUREN)[0], groot: soort === 'groot' ? goed : true };
+    b.m = basis * (soort === 'groot' ? (b.groot ? 1.25 : 0.62) : 0.85 + Math.random() * 0.3);
+    b.x = b.m / 2 + Math.random() * (B - b.m);
+    b.y = y === undefined ? H + b.m : y;
+    b.v = H / (7 + Math.random() * 4); // pixels per seconde
+    b.fase = Math.random() * 6;
+    b.el = Kit.maak('div', 'ballon', teken(b.kleur.hex));
+    b.el.style.width = b.m + 'px';
+    b.el.style.height = b.m * 1.25 + 'px';
+    spel.appendChild(b.el);
+    ballonnen.push(b);
+  }
+
+  function weg(b) {
+    ballonnen.splice(ballonnen.indexOf(b), 1);
+    b.el.remove();
+  }
+
+  function stap(tijd) {
+    if (!soort) return;
+    const dt = Math.min(0.05, (tijd - vorigeTijd) / 1000);
+    vorigeTijd = tijd;
+    ballonnen.slice().forEach((b) => {
+      b.y -= b.v * dt;
+      b.fase += dt * 1.5;
+      b.nux = b.x + Math.sin(b.fase) * 10;
+      b.el.style.transform = 'translate3d(' + (b.nux - b.m / 2) + 'px,' + (b.y - b.m / 2) + 'px,0)';
+      if (b.y < -b.m) weg(b);
+    });
+    const aantal = Math.min(10, Math.max(6, Math.round(spel.clientWidth * spel.clientHeight / 60000)));
+    if (ballonnen.length < aantal && Math.random() < dt * 6) nieuweBallon();
+    requestAnimationFrame(stap);
+  }
+
+  function stop() {
+    soort = null;
+    ballonnen.slice().forEach(weg);
+    spel.innerHTML = '';
+    opdracht.classList.add('verborgen');
+  }
+
+  function begin(s) {
+    stop();
+    soort = s;
+    geknald = 0;
+    doel = Kit.schud(KLEUREN)[0];
+    vul = Kit.voortgang(TOTAAL / 2);
+    zegOpdracht();
+    for (let i = 0; i < 5; i++) nieuweBallon(spel.clientHeight * (0.5 + i * 0.15));
+    requestAnimationFrame((t) => { vorigeTijd = t; stap(t); });
+  }
+
+  Kit.slepen(spel, {
+    begin: (p) => {
+      if (!soort) return;
+      const onder = ballonnen.slice().reverse().filter((q) =>
+        Math.abs(p.x - q.nux) < q.m * 0.48 && Math.abs(p.y - q.y) < q.m * 0.58);
+      // Liggen er meer op elkaar, dan telt een goede ballon.
+      const b = onder.filter(isGoed)[0] || onder[0];
+      if (!b) return;
+      if (!isGoed(b)) {
+        Kit.geluid.mis();
+        b.fase += 1.5;
+        return;
+      }
+      Kit.geluid.plop();
+      ballonnen.splice(ballonnen.indexOf(b), 1);
+      b.el.classList.add('knal');
+      setTimeout(() => b.el.remove(), 160);
+      geknald++;
+      vul(Math.floor(geknald / 2));
+      if (geknald === TOTAAL) {
+        const s = soort;
+        stop();
+        Kit.feest(() => begin(s));
+      } else if (soort === 'kleur' && geknald % 5 === 0) {
+        doel = Kit.schud(KLEUREN.filter((k) => k !== doel))[0];
+        zegOpdracht();
+      }
+    },
+    beweeg: () => {},
+    einde: () => {}
+  });
+
+  const los = (hex, b) => '<span style="display:block;width:' + b + 'px;height:' + b * 1.25 + 'px;margin:2px">' + teken(hex) + '</span>';
+  const rijtje = (html) => '<span class="rijtje">' + html + '</span>';
+  Kit.keuzes([
+    { label: 'Alle ballonnen', kleur: '#1f8fd1', html: rijtje(KLEUREN.map((k) => los(k.hex, 42)).join('')), doe: () => begin('alles') },
+    { label: 'Op kleur', kleur: '#00875a', html: rijtje(los(KLEUREN[0].hex, 80)), doe: () => begin('kleur') },
+    { label: 'Alleen grote', kleur: '#8a5a36', html: rijtje(los(KLEUREN[1].hex, 70) + los(KLEUREN[1].hex, 24)), doe: () => begin('groot') }
+  ], stop);
+</script>
+</body>
+</html>

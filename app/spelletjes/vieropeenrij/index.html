@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Vier op een rij</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="../../kit/kit.css">
+<style>
+  :root { --vloer: #cfe0ee; }
+  #bord { position: absolute; border-radius: 18px; background: var(--blauw); box-shadow: 0 6px 0 #0d4577; }
+  .gat { position: absolute; border-radius: 50%; background: #cfe0ee; overflow: hidden; }
+  .schijf { display: block; width: 100%; height: 100%; border-radius: 50%; animation: val 0.35s ease-in; }
+  .schijf.een { background: var(--rood); }
+  .schijf.twee { background: var(--geel); }
+  .schijf::after { content: ""; display: block; width: 56%; height: 56%; margin: 22%; border-radius: 50%; border: 4px solid rgba(255, 255, 255, 0.45); }
+  .gat { padding: 0; }
+  .schijf { overflow: hidden; }
+  @keyframes val { from { transform: translateY(-110%); } }
+  .wint .schijf { box-shadow: inset 0 0 0 7px #fff; }
+  .beurt { width: 46px; height: 46px; border-radius: 50%; border: 4px solid #fff; }
+  .beurt.een { background: var(--rood); }
+  .beurt.twee { background: var(--geel); }
+  .wie { display: block; width: 46px; height: 46px; margin: 5px; border-radius: 50%; border: 4px solid #fff; }
+</style>
+</head>
+<body>
+<div class="balk"></div>
+<div class="veld">
+  <div class="vol" id="spel"><div id="bord" class="verborgen"></div></div>
+</div>
+
+<script src="../../kit/kit.js"></script>
+<script>
+  const spel = document.getElementById('spel');
+  const bord = document.getElementById('bord');
+  const K = 7, R = 6;
+  let vakken = [];     // per vakje 0 (leeg), 1 of 2; index = rij * K + kolom, rij 0 is boven
+  let beurt = 1, tegenApp = false, bezig = true, klok, begint = 1;
+
+  const beurtEl = Kit.maak('div', 'beurt verborgen');
+  document.querySelector('.balk').appendChild(beurtEl);
+
+  const gaten = [];
+  for (let i = 0; i < K * R; i++) {
+    gaten.push(Kit.maak('div', 'gat'));
+    bord.appendChild(gaten[i]);
+  }
+
+  // Alle rijtjes van vier op het bord
+  const LIJNEN = [];
+  for (let r = 0; r < R; r++) {
+    for (let k = 0; k < K; k++) {
+      [[1, 0], [0, 1], [1, 1], [-1, 1]].forEach((q) => {
+        const eindK = k + q[0] * 3, eindR = r + q[1] * 3;
+        if (eindK < 0 || eindK >= K || eindR >= R) return;
+        LIJNEN.push([0, 1, 2, 3].map((n) => (r + q[1] * n) * K + k + q[0] * n));
+      });
+    }
+  }
+  const winst = (v, wie) => LIJNEN.filter((l) => l.every((i) => v[i] === wie))[0];
+  function valt(v, k) {
+    for (let r = R - 1; r >= 0; r--) if (!v[r * K + k]) return r * K + k;
+    return -1;
+  }
+
+  function stop() {
+    clearTimeout(klok);
+    bezig = true;
+    bord.classList.add('verborgen');
+    beurtEl.classList.add('verborgen');
+  }
+
+  function begin(app) {
+    clearTimeout(klok);
+    tegenApp = app;
+    vakken = new Array(K * R).fill(0);
+    gaten.forEach((g) => { g.innerHTML = ''; g.classList.remove('wint'); });
+    bord.classList.remove('verborgen');
+    beurtEl.classList.remove('verborgen');
+    beurt = begint;
+    begint = 3 - begint; // om de beurt beginnen
+    schik();
+    volgende();
+  }
+
+  function volgende() {
+    beurtEl.className = 'beurt ' + (beurt === 1 ? 'een' : 'twee');
+    bezig = tegenApp && beurt === 2;
+    if (bezig) klok = setTimeout(() => doe(denk()), 900);
+  }
+
+  function doe(k) {
+    const i = valt(vakken, k);
+    if (i < 0) return Kit.geluid.mis();
+    vakken[i] = beurt;
+    gaten[i].innerHTML = '<span class="schijf ' + (beurt === 1 ? 'een' : 'twee') + '"></span>';
+    Kit.geluid.toon(beurt === 1 ? 300 : 240, 0.25, 0.15, 'triangle', 0.25);
+    const lijn = winst(vakken, beurt);
+    const vol = vakken.every((v) => v);
+    if (!lijn && !vol) {
+      beurt = 3 - beurt;
+      return volgende();
+    }
+    bezig = true;
+    if (lijn) lijn.forEach((q) => gaten[q].classList.add('wint'));
+    klok = setTimeout(() => {
+      const appWint = lijn && tegenApp && beurt === 2;
+      if (appWint) Kit.zeg('Bijna! Nog een keer?');
+      Kit.feest(() => begin(tegenApp), appWint);
+    }, 900);
+  }
+
+  // De app wint als het kan en houdt meestal tegen, maar maakt expres soms een foutje.
+  function denk() {
+    const kan = [];
+    for (let k = 0; k < K; k++) if (valt(vakken, k) >= 0) kan.push(k);
+    const metZet = (v, k, wie) => { const w = v.slice(); w[valt(v, k)] = wie; return w; };
+    const wint = kan.filter((k) => winst(metZet(vakken, k, 2), 2));
+    if (wint.length) return wint[0];
+    const houdTegen = kan.filter((k) => winst(metZet(vakken, k, 1), 1));
+    if (houdTegen.length && Math.random() < 0.75) return houdTegen[0];
+    // Geef niet meteen iets weg, en speel liever in het midden.
+    const veilig = kan.filter((k) => {
+      const w = metZet(vakken, k, 2);
+      return valt(w, k) < 0 || !winst(metZet(w, k, 1), 1);
+    });
+    const keus = [];
+    (veilig.length ? veilig : kan).forEach((k) => { for (let n = 0; n < 4 - Math.abs(3 - k); n++) keus.push(k); });
+    return Kit.schud(keus)[0];
+  }
+
+  spel.addEventListener('click', (e) => {
+    if (bezig) return;
+    const r = bord.getBoundingClientRect();
+    const k = Math.floor((e.clientX - r.left) / (r.width / K));
+    if (k >= 0 && k < K) doe(k);
+  });
+
+  function schik() {
+    const m = Math.floor(Math.min((spel.clientWidth - 28) / K, (spel.clientHeight - 32) / R, 120));
+    bord.style.width = m * K + 'px';
+    bord.style.height = m * R + 'px';
+    bord.style.left = (spel.clientWidth - m * K) / 2 + 'px';
+    bord.style.top = (spel.clientHeight - m * R) / 2 - 3 + 'px';
+    gaten.forEach((g, i) => {
+      g.style.width = g.style.height = m * 0.84 + 'px';
+      g.style.left = (i % K + 0.08) * m + 'px';
+      g.style.top = (Math.floor(i / K) + 0.08) * m + 'px';
+    });
+  }
+  Kit.bijDraaien(schik);
+
+  const poppetje = (k) => '<svg viewBox="0 0 60 80" width="46"><circle cx="30" cy="20" r="16" fill="' + k + '"/><path d="M4 78q0-38 26-38t26 38z" fill="' + k + '"/></svg>';
+  const apparaat = '<svg viewBox="0 0 60 80" width="46"><rect x="3" y="4" width="54" height="72" rx="8" fill="#ffc629"/><rect x="9" y="12" width="42" height="50" rx="3" fill="#17324d"/><circle cx="22" cy="32" r="4" fill="#fff"/><circle cx="38" cy="32" r="4" fill="#fff"/><path d="M20 44q10 8 20 0" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/></svg>';
+  const naast = (a, b) => '<span class="rijtje">' + a + '<span style="width:14px"></span>' + b + '</span>';
+  Kit.keuzes([
+    { label: 'Met zijn tweeën', kleur: '#1565a9', html: naast(poppetje('#ff7a59'), poppetje('#ffc629')), doe: () => begin(false) },
+    { label: 'Tegen de app', kleur: '#00875a', html: naast(poppetje('#ff7a59'), apparaat), doe: () => begin(true) }
+  ], stop);
+</script>
+</body>
+</html>

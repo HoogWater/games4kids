@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Garage</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="../../kit/kit.css">
+<style>
+  :root { --vloer: #aab4bd; }
+  .garage { position: absolute; }
+  .garage svg { display: block; width: 100%; height: 100%; }
+  .straat { position: absolute; left: 0; right: 0; bottom: 0; background: #56616c; border-top: 6px solid #e9ecee; }
+  .ding.erin { transition: transform 0.4s, opacity 0.4s; opacity: 0; }
+</style>
+</head>
+<body>
+<div class="balk"></div>
+<div class="veld">
+  <div class="vol" id="spel"></div>
+</div>
+
+<script src="../../kit/kit.js"></script>
+<script>
+  const spel = document.getElementById('spel');
+  const KLEUREN = [['#d9431f', 'rood'], ['#1f8fd1', 'blauw'], ['#ffc629', 'geel'], ['#3fa34d', 'groen'], ['#7a4fb5', 'paars']];
+  let garages = [], autos = [], kleuren = 0, klok, vul;
+
+  const auto = (k) => '<svg viewBox="0 0 200 110"><path d="M10 84V58q0-10 12-12l26-6 20-28q5-8 16-8h40q10 0 16 7l18 28 22 5q12 3 12 15v25z" fill="' + k + '"/>' +
+    '<path d="M62 42l18-24h18v24zM106 42V18h17q5 0 8 5l12 19z" fill="#dff3fb"/><circle cx="182" cy="62" r="6" fill="#fff3c4"/>' +
+    '<circle cx="54" cy="86" r="20" fill="#17324d"/><circle cx="54" cy="86" r="8" fill="#e9ecee"/><circle cx="146" cy="86" r="20" fill="#17324d"/><circle cx="146" cy="86" r="8" fill="#e9ecee"/></svg>';
+  const garage = (k) => '<svg viewBox="0 0 200 180"><path d="M8 66L100 6l92 60v114H8z" fill="' + k + '"/><path d="M8 66L100 6l92 60" fill="none" stroke="#fff" stroke-width="9" stroke-linejoin="round"/>' +
+    '<path d="M34 78h132v102H34z" fill="#17324d"/><path d="M34 78h132v22H34z" fill="#fff" opacity="0.35"/></svg>';
+
+  function stop() {
+    clearTimeout(klok);
+    garages = [];
+    autos = [];
+    spel.innerHTML = '';
+  }
+
+  function begin(n) {
+    stop();
+    kleuren = n;
+    spel.appendChild(Kit.maak('div', 'straat'));
+    garages = Kit.schud(KLEUREN).slice(0, n).map((k) => {
+      const el = Kit.maak('div', 'garage', garage(k[0]));
+      spel.appendChild(el);
+      return { el: el, kleur: k };
+    });
+    const lijst = [];
+    for (let i = 0; i < n * 2; i++) lijst.push(garages[i % n]);
+    autos = Kit.schud(lijst).map((g) => {
+      const el = Kit.maak('div', 'ding', auto(g.kleur[0]));
+      spel.appendChild(el);
+      return { el: el, doel: g.el, kleur: g.kleur };
+    });
+    vul = Kit.voortgang(autos.length);
+    schik();
+  }
+
+  function schik() {
+    const B = spel.clientWidth, H = spel.clientHeight;
+    const g = Math.min(230, (B - 16) / garages.length * 0.94, H * 0.42 / 0.9);
+    const vak = (B - 16) / garages.length;
+    const boven = Math.max(6, H * 0.24 - g * 0.45);
+    garages.forEach((q, i) => {
+      q.el.style.width = g + 'px';
+      q.el.style.height = g * 0.9 + 'px';
+      q.el.style.left = 8 + vak * (i + 0.5) - g / 2 + 'px';
+      q.el.style.top = boven + 'px';
+    });
+    const top = boven + g * 0.9;
+    spel.querySelector('.straat').style.top = top + 'px';
+    const plat = 0.66; // auto's zijn breder dan hoog
+    const r = Kit.raster(autos.length, B - 16, (H - top - 16) / plat, 210);
+    autos.forEach((a, i) => {
+      const p = r.plek(i);
+      a.b = r.maat * 0.84;
+      a.h = a.b * 0.55;
+      a.thuis = { x: 8 + p.x, y: top + 10 + p.y * plat };
+      if (!a.klaar) slepen.naarHuis(a);
+    });
+  }
+
+  const slepen = Kit.sleepspel(spel, () => autos, () => garages.map((g) => g.el), (a) => {
+    const g = a.doel;
+    a.el.classList.add('erin');
+    slepen.zet(a, g.offsetLeft + g.offsetWidth / 2, g.offsetTop + g.offsetHeight * 0.76);
+    Kit.geluid.toeter();
+    Kit.zeg(a.kleur[1]);
+    const klaar = autos.filter((q) => q.klaar).length;
+    vul(klaar);
+    if (klaar === autos.length) klok = setTimeout(() => Kit.feest(() => begin(kleuren)), 900);
+  });
+  Kit.bijDraaien(() => { if (autos.length) schik(); });
+
+  const plaat = (n, m) => '<span class="rijtje">' + KLEUREN.slice(0, n).map((k) => '<span style="width:' + m + 'px;height:' + m * 0.9 + 'px;margin:3px">' + garage(k[0]) + '</span>').join('') + '</span>';
+  Kit.keuzes([
+    { label: 'Drie garages', kleur: '#1b3a57', html: plaat(3, 48), doe: () => begin(3) },
+    { label: 'Vijf garages', kleur: '#8a5a36', html: plaat(5, 36), doe: () => begin(5) }
+  ], stop);
+</script>
+</body>
+</html>

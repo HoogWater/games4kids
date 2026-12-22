@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Schaduwen</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="../../kit/kit.css">
+<style>
+  :root { --vloer: #dcd6f2; }
+  .schim { position: absolute; border-radius: 22px; background: rgba(255, 255, 255, 0.45); }
+  .schim img { display: block; width: 88%; height: 88%; margin: 6%; -webkit-filter: brightness(0); filter: brightness(0); opacity: 0.55; }
+  .schim.klaar img { -webkit-filter: none; filter: none; opacity: 1; }
+  .schim.klaar { background: #fff3c4; }
+</style>
+</head>
+<body>
+<div class="balk"></div>
+<div class="veld">
+  <div class="vol" id="spel"></div>
+</div>
+
+<script src="../../kit/kit.js"></script>
+<script>
+  const spel = document.getElementById('spel');
+  // Rode en gele auto hebben dezelfde schaduw; een wolk zegt te weinig.
+  const KEUS = Kit.dingen.filter((d) => ['geleauto', 'wolk', 'sinaasappel'].indexOf(d.id) < 0);
+  const RONDES = 4;
+  let dingen = [], aantal = 0, ronde = 0, klok, vul;
+
+  function stop() {
+    clearTimeout(klok);
+    dingen = [];
+    spel.innerHTML = '';
+  }
+
+  function begin(n) {
+    aantal = n;
+    ronde = 0;
+    vul = Kit.voortgang(RONDES);
+    nieuweRonde();
+  }
+
+  function nieuweRonde() {
+    stop();
+    dingen = Kit.schud(KEUS).slice(0, aantal).map((d) => {
+      const schim = Kit.maak('div', 'schim', '<img src="' + d.src + '" alt="">');
+      const el = Kit.maak('div', 'ding', '<img src="' + d.src + '" alt="' + d.naam + '">');
+      return { el: el, doel: schim, wat: d };
+    });
+    dingen.forEach((d) => spel.appendChild(d.doel));
+    dingen.forEach((d) => spel.appendChild(d.el));
+    dingen.volgorde = Kit.schud(dingen);
+    schik();
+  }
+
+  // Schaduwen in de ene helft, plaatjes in een andere volgorde in de andere.
+  function schik() {
+    const B = spel.clientWidth, H = spel.clientHeight, liggend = B > H * 1.3 && aantal > 4;
+    const b = liggend ? B / 2 : B, h = liggend ? H : H / 2;
+    const r = Kit.raster(dingen.length, b - 12, h - 12, 220);
+    const m = r.maat * 0.9;
+    dingen.forEach((d, i) => {
+      const p = r.plek(i);
+      d.doel.style.width = d.doel.style.height = m + 'px';
+      d.doel.style.left = 6 + p.x - m / 2 + 'px';
+      d.doel.style.top = 6 + p.y - m / 2 + 'px';
+    });
+    dingen.volgorde.forEach((d, i) => {
+      const p = r.plek(i);
+      d.b = d.h = m * 0.88;
+      d.thuis = { x: 6 + p.x + (liggend ? b : 0), y: 6 + p.y + (liggend ? 0 : h) };
+      slepen.naarHuis(d);
+    });
+  }
+
+  const slepen = Kit.sleepspel(spel, () => dingen, () => dingen.map((d) => d.doel), (d) => {
+    d.el.classList.add('verborgen');
+    d.doel.classList.add('klaar', 'hup');
+    Kit.geluid.goed();
+    Kit.zeg(d.wat.naam);
+    if (!dingen.every((q) => q.klaar)) return;
+    vul(++ronde);
+    klok = setTimeout(() => {
+      if (ronde === RONDES) Kit.feest(() => begin(aantal));
+      else nieuweRonde();
+    }, 1300);
+  });
+  Kit.bijDraaien(schik);
+
+  const plaat = (ids, m) => '<span class="rijtje">' + ids.map((n) => '<img src="' + Kit.ding(n).src + '" alt="" width="' + m + '">').join('') + '</span>';
+  Kit.keuzes([
+    { label: 'Drie schaduwen', kleur: '#5a4b9c', html: plaat(['auto', 'uil', 'boom'], 50), doe: () => begin(3) },
+    { label: 'Zes schaduwen', kleur: '#b8336a', html: plaat(['auto', 'uil', 'boom', 'peer', 'sok', 'kat'], 36), doe: () => begin(6) }
+  ], stop);
+</script>
+</body>
+</html>

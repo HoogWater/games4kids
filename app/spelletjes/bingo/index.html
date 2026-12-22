@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Autobingo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="../../kit/kit.css">
+<style>
+  :root { --vloer: #fbe3b0; }
+  .vak { position: absolute; border-radius: 14px; background: #fffdf6; box-shadow: 0 3px 0 rgba(23, 50, 77, 0.2); }
+  .vak img { display: block; width: 88%; height: 88%; margin: 6%; pointer-events: none; }
+  .vak.gezien { background: #a9dcb0; }
+  .vak.gezien::after {
+    content: "";
+    position: absolute;
+    right: 5%;
+    bottom: 5%;
+    width: 34%;
+    height: 34%;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    background: var(--groen) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 13l4 4 8-9' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 80% no-repeat;
+  }
+  .vak.rijtje-vol { box-shadow: 0 0 0 5px var(--rood); }
+</style>
+</head>
+<body>
+<div class="balk"></div>
+<div class="veld">
+  <div class="vol" id="spel"></div>
+</div>
+
+<script src="../../kit/kit.js"></script>
+<script>
+  const spel = document.getElementById('spel');
+  // Wat je onderweg in Nederland kunt zien
+  const DINGEN = ['molen', 'windmolen', 'brug', 'kerk', 'stoplicht', 'bord', 'tankstation', 'boom', 'huis', 'wolk', 'auto', 'geleauto',
+    'bus', 'vrachtwagen', 'trein', 'vliegtuig', 'boot', 'tractor', 'fiets', 'motor', 'koe', 'schaap', 'hond', 'vogel'];
+  let kaart = null; // { n, vakken: [{ id, gezien }], rijen } en blijft bewaard als de app dichtgaat
+  let vakken = [];
+
+  function bewaar() { Kit.onthoud('bingo', kaart); }
+
+  function begin(n) {
+    kaart = { n: n, rijen: 0, vakken: Kit.schud(DINGEN).slice(0, n * n).map((id) => ({ id: id, gezien: false })) };
+    bewaar();
+    toon();
+  }
+
+  function stop() {
+    spel.innerHTML = '';
+    vakken = [];
+  }
+
+  function toon() {
+    stop();
+    vakken = kaart.vakken.map((v) => {
+      const d = Kit.ding(v.id);
+      const el = Kit.maak('button', 'vak', '<img src="' + d.src + '" alt="">');
+      el.setAttribute('aria-label', d.naam);
+      el.classList.toggle('gezien', v.gezien);
+      el.addEventListener('click', () => {
+        v.gezien = !v.gezien;
+        el.classList.toggle('gezien', v.gezien);
+        if (v.gezien) {
+          Kit.geluid.goed();
+          Kit.zeg(d.naam);
+        } else {
+          Kit.geluid.tik();
+        }
+        kijk();
+      });
+      spel.appendChild(el);
+      return el;
+    });
+    markeer();
+    schik();
+  }
+
+  function volleRijen() {
+    const n = kaart.n, lijnen = [[], []];
+    for (let i = 0; i < n; i++) {
+      const rij = [], kolom = [];
+      for (let j = 0; j < n; j++) { rij.push(i * n + j); kolom.push(j * n + i); }
+      lijnen.push(rij, kolom);
+      lijnen[0].push(i * n + i);
+      lijnen[1].push(i * n + n - 1 - i);
+    }
+    return lijnen.filter((l) => l.every((i) => kaart.vakken[i].gezien));
+  }
+
+  function markeer() {
+    const vol = volleRijen();
+    vakken.forEach((el, i) => el.classList.toggle('rijtje-vol', vol.some((l) => l.indexOf(i) >= 0)));
+    return vol.length;
+  }
+
+  function kijk() {
+    const rijen = markeer();
+    const nieuw = rijen > kaart.rijen;
+    kaart.rijen = rijen;
+    if (kaart.vakken.every((v) => v.gezien)) {
+      const n = kaart.n;
+      Kit.onthoud('bingo', null);
+      Kit.zeg('Alles gezien!');
+      return Kit.feest(() => begin(n));
+    }
+    bewaar();
+    if (nieuw) {
+      Kit.geluid.hoera();
+      Kit.confetti();
+      Kit.zeg('Bingo!');
+    }
+  }
+
+  function schik() {
+    if (!vakken.length) return;
+    const n = kaart.n, m = Math.min(spel.clientWidth - 12, spel.clientHeight - 12, 900) / n;
+    const x = (spel.clientWidth - m * n) / 2, y = (spel.clientHeight - m * n) / 2;
+    vakken.forEach((el, i) => {
+      el.style.width = el.style.height = m * 0.9 + 'px';
+      el.style.left = x + (i % n + 0.05) * m + 'px';
+      el.style.top = y + (Math.floor(i / n) + 0.05) * m + 'px';
+    });
+  }
+  Kit.bijDraaien(schik);
+
+  const plaat = (ids, m) => '<span class="rijtje">' + ids.map((id) => '<img src="' + Kit.ding(id).src + '" alt="" width="' + m + '" height="' + m + '">').join('') + '</span>';
+  const tegels = [
+    { label: 'Kleine kaart', kleur: '#fffdf6', html: plaat(DINGEN.slice(0, 9), 32), doe: () => begin(3) },
+    { label: 'Grote kaart', kleur: '#fffdf6', html: plaat(DINGEN.slice(0, 16), 24), doe: () => begin(4) }
+  ];
+  const oud = Kit.onthoud('bingo');
+  if (oud && oud.vakken.some((v) => v.gezien)) {
+    tegels.unshift({ label: 'Verder met de vorige kaart', kleur: '#00875a', html: Kit.icoon('speel'), doe: () => { kaart = Kit.onthoud('bingo') || oud; toon(); } });
+  }
+  Kit.keuzes(tegels, stop);
+</script>
+</body>
+</html>

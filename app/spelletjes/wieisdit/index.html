@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Wie is dit?</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="../../kit/kit.css">
+<style>
+  :root { --vloer: #d3ebcb; }
+  #lijst { position: absolute; border-radius: 10px; background: #fff center / cover no-repeat; box-shadow: 0 0 0 8px #fff, 0 6px 0 8px rgba(23, 50, 77, 0.2); }
+  #lijst.dier { background-size: contain; }
+  .luik { position: absolute; border: 2px solid rgba(255, 255, 255, 0.6); transition: transform 0.25s, opacity 0.25s; }
+  .luik.open { transform: scale(0.2); opacity: 0; }
+</style>
+</head>
+<body>
+<div class="balk"></div>
+<div class="veld">
+  <div class="vol" id="spel"><div id="lijst"></div></div>
+</div>
+
+<script src="../../kit/kit.js"></script>
+<script>
+  const lijst = document.getElementById('lijst'), spel = document.getElementById('spel');
+  const KLEUREN = ['#d9431f', '#1565a9', '#ffc629', '#00875a', '#7a4fb5', '#f58220'];
+  const DIEREN = Kit.dingen.filter((d) => d.soort === 'dier');
+  let voorraad = [], fotos = [], plaat = null, luiken = [], af = false, vorm = 1;
+
+  // Oog: alles in één keer open.
+  document.querySelector('.balk').appendChild(Kit.knop('rond groen', 'Laat maar zien', Kit.icoon('oog'), () => {
+    if (!af) luiken.forEach((el) => el.classList.add('open'));
+    onthuld();
+  }));
+
+  function nieuwe() {
+    if (!voorraad.length) voorraad = Kit.schud(fotos.length ? fotos : DIEREN);
+    plaat = voorraad.pop();
+    const src = plaat.naam ? Promise.resolve(plaat.src) : Kit.album.groot(plaat.id);
+    src.then((s) => {
+      lijst.style.backgroundImage = 'url("' + s + '")';
+      lijst.classList.toggle('dier', !!plaat.naam);
+      vorm = plaat.naam ? 1 : plaat.b / plaat.h;
+      const kol = vorm > 1.15 ? 4 : 3, rij = vorm < 0.87 ? 4 : 3;
+      af = false;
+      lijst.innerHTML = '';
+      luiken = [];
+      for (let i = 0; i < kol * rij; i++) {
+        const el = Kit.maak('button', 'luik');
+        el.setAttribute('aria-label', 'Luikje');
+        el.style.background = KLEUREN[(i % kol + Math.floor(i / kol) * 2) % KLEUREN.length];
+        el.style.width = 100 / kol + '%';
+        el.style.height = 100 / rij + '%';
+        el.style.left = 100 / kol * (i % kol) + '%';
+        el.style.top = 100 / rij * Math.floor(i / kol) + '%';
+        el.addEventListener('click', () => {
+          if (el.classList.contains('open')) return;
+          Kit.geluid.toon(400 + Math.random() * 400, 0, 0.12, 'triangle', 0.2);
+          el.classList.add('open');
+          if (luiken.every((q) => q.classList.contains('open'))) onthuld();
+        });
+        lijst.appendChild(el);
+        luiken.push(el);
+      }
+      schik();
+    });
+  }
+
+  function onthuld() {
+    if (af) return;
+    af = true;
+    if (plaat.naam) Kit.zeg('Het is ' + plaat.lid + ' ' + plaat.naam + '!');
+    Kit.feest(nieuwe);
+  }
+
+  function schik() {
+    const B = spel.clientWidth - 44, H = spel.clientHeight - 48;
+    const b = Math.min(B, H * vorm), h = b / vorm;
+    lijst.style.width = b + 'px';
+    lijst.style.height = h + 'px';
+    lijst.style.left = 22 + (B - b) / 2 + 'px';
+    lijst.style.top = 20 + (H - h) / 2 + 'px';
+  }
+  Kit.bijDraaien(schik);
+
+  Kit.album.lijst('foto').then((alle) => { fotos = alle; nieuwe(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Gek gezicht</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="../../kit/kit.css">
+<style>
+  :root { --vloer: #fbdcbb; }
+  #tafel { bottom: 88px; touch-action: none; }
+  #foto { position: absolute; overflow: hidden; border-radius: 8px; background: #fff; box-shadow: 0 0 0 6px #fff; pointer-events: none; }
+  #foto > img { display: block; width: 100%; height: 100%; }
+  .sticker { position: absolute; top: 0; left: 0; }
+  .sticker img { display: block; width: 100%; height: 100%; }
+  .sticker.actief { -webkit-filter: drop-shadow(0 0 4px #fff); filter: drop-shadow(0 0 4px #fff); }
+  #bakje { position: absolute; left: 0; right: 0; bottom: 0; height: 84px; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; white-space: nowrap; text-align: center; }
+  #bakje button { display: inline-block; width: 68px; height: 68px; margin: 8px 3px; padding: 6px; border-radius: 16px; background: #fffdf6; }
+  #bakje img { display: block; width: 100%; height: 100%; }
+  #kies { z-index: 6; background: var(--vloer); }
+  @media (max-width: 520px) {
+    .balk .rond { width: 42px; height: 42px; }
+    .balk > * { margin-right: 9px; }
+  }
+  @media (max-width: 370px) {
+    .balk .rond { width: 34px; height: 34px; border-width: 2px; }
+    .balk > * { margin-right: 8px; }
+  }
+  @media (orientation: landscape) and (max-height: 480px) {
+    .balk .rond { width: 36px; height: 36px; }
+    .balk > * { margin: 0 0 9px; }
+  }
+</style>
+</head>
+<body>
+<div class="balk"></div>
+<div class="veld">
+  <div class="vol" id="tafel"><div id="foto"></div></div>
+  <div id="bakje"></div>
+  <div class="keuze" id="kies"><div class="platen" id="platen"></div></div>
+</div>
+
+<script src="../../kit/kit.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const SOORTEN = ['hoed', 'bril', 'snor', 'neus', 'kroon', 'zonnebril', 'baard', 'oren', 'strik', 'feestmuts', 'lippen', 'ster'];
+  const KOPPEN = ['kat', 'beer', 'leeuw', 'hond'].map((n) => Kit.basis + 'dieren/' + n + '.svg');
+
+  let foto = null;      // geladen plaatje
+  let maat = null;      // { b, h, x, y } van de foto op het scherm
+  let stickers = [];    // { img, el, x, y, m, hoek } met x, y, m als deel van de fotobreedte/-hoogte
+  let actief = null;
+  const vingers = {};   // id -> { x, y, sticker }
+
+  /* ---- Knoppen ---- */
+  const knoppen = [];
+  const knop = (label, icoon, doe) => {
+    const k = Kit.knop('rond verborgen', label, Kit.icoon(icoon), doe);
+    document.querySelector('.balk').appendChild(k);
+    knoppen.push(k);
+    return k;
+  };
+  const verander = (fn) => () => { if (actief) { fn(actief); zet(actief); } };
+  knop('Andere foto', 'terug', kiesFoto);
+  knop('Groter', 'plus', verander((s) => { s.m = Math.min(1.6, s.m * 1.2); }));
+  knop('Kleiner', 'min', verander((s) => { s.m = Math.max(0.06, s.m / 1.2); }));
+  knop('Draaien', 'opnieuw', verander((s) => { s.hoek += 15; }));
+  knop('Weg', 'weg', () => {
+    if (!actief) return;
+    actief.el.remove();
+    stickers.splice(stickers.indexOf(actief), 1);
+    maakActief(stickers[stickers.length - 1] || null);
+  });
+  const bewaar = knop('Bewaren', 'bewaar', bewaren);
+
+  /* ---- Foto kiezen ---- */
+  function kiesFoto() {
+    $('kies').classList.remove('verborgen');
+    knoppen.forEach((k) => k.classList.add('verborgen'));
+    Kit.toonPlaten($('platen'), (src) => src && Kit.laadPlaatje(src).then(begin), KOPPEN);
+  }
+
+  function begin(img) {
+    foto = img;
+    stickers = [];
+    actief = null;
+    Object.keys(vingers).forEach((id) => delete vingers[id]);
+    $('foto').innerHTML = '';
+    $('foto').appendChild(img);
+    $('kies').classList.add('verborgen');
+    knoppen.forEach((k) => k.classList.remove('verborgen'));
+    schik();
+  }
+
+  function schik() {
+    if (!foto) return;
+    const B = $('tafel').clientWidth - 28, H = $('tafel').clientHeight - 28;
+    const vorm = foto.naturalWidth / foto.naturalHeight;
+    const b = Math.min(B, H * vorm);
+    maat = { b: b, h: b / vorm };
+    maat.x = 14 + (B - maat.b) / 2;
+    maat.y = 14 + (H - maat.h) / 2;
+    const st = $('foto').style;
+    st.width = maat.b + 'px';
+    st.height = maat.h + 'px';
+    st.left = maat.x + 'px';
+    st.top = maat.y + 'px';
+    stickers.forEach(zet);
+  }
+
+  /* ---- Stickers ---- */
+  function zet(s) {
+    const m = s.m * maat.b;
+    s.el.style.width = s.el.style.height = m + 'px';
+    s.el.style.transform = 'translate3d(' + (s.x * maat.b - m / 2) + 'px,' + (s.y * maat.h - m / 2) + 'px,0) rotate(' + s.hoek + 'deg)';
+  }
+
+  function maakActief(s) {
+    if (actief) actief.el.classList.remove('actief');
+    actief = s;
+    if (s) s.el.classList.add('actief');
+  }
+
+  SOORTEN.forEach((n) => {
+    const src = Kit.basis + 'stickers/' + n + '.svg';
+    $('bakje').appendChild(Kit.knop('', n, '<img src="' + src + '" alt="">', () => {
+      if (!foto || stickers.length > 30) return;
+      Kit.laadPlaatje(src).then((img) => {
+        const el = Kit.maak('div', 'sticker');
+        el.appendChild(img);
+        $('foto').appendChild(el);
+        const s = { img: img, el: el, x: 0.4 + Math.random() * 0.2, y: 0.4 + Math.random() * 0.2, m: Math.min(0.4, 0.4 * maat.h / maat.b), hoek: 0 };
+        stickers.push(s);
+        maakActief(s);
+        zet(s);
+      });
+    }));
+  });
+
+  const vanSticker = (s) => Object.keys(vingers).filter((id) => vingers[id].sticker === s);
+
+  Kit.slepen($('tafel'), {
+    begin: (p) => {
+      if (!foto) return;
+      const x = p.x - maat.x, y = p.y - maat.y;
+      let s = stickers.slice().reverse().filter((q) =>
+        Math.hypot(q.x * maat.b - x, q.y * maat.h - y) < Math.max(34, q.m * maat.b * 0.48))[0];
+      // Een tweede vinger ernaast helpt mee met groter maken en draaien.
+      if (!s && actief && vanSticker(actief).length === 1) s = actief;
+      if (!s || vanSticker(s).length > 1) return;
+      vingers[p.id] = { x: p.x, y: p.y, sticker: s };
+      maakActief(s);
+    },
+    beweeg: (p) => {
+      const v = vingers[p.id];
+      if (!v) return;
+      const s = v.sticker;
+      const ander = vanSticker(s).filter((id) => id !== String(p.id))[0];
+      if (ander === undefined) {
+        s.x += (p.x - v.x) / maat.b;
+        s.y += (p.y - v.y) / maat.h;
+      } else {
+        const a = vingers[ander];
+        const oud = Math.hypot(v.x - a.x, v.y - a.y), nieuw = Math.hypot(p.x - a.x, p.y - a.y);
+        if (oud > 10) s.m = Math.min(1.6, Math.max(0.06, s.m * nieuw / oud));
+        s.hoek += (Math.atan2(p.y - a.y, p.x - a.x) - Math.atan2(v.y - a.y, v.x - a.x)) * 180 / Math.PI;
+        s.x += (p.x - v.x) / 2 / maat.b;
+        s.y += (p.y - v.y) / 2 / maat.h;
+      }
+      // Het midden blijft op de foto, zodat een sticker niet kwijtraakt.
+      s.x = Math.min(1, Math.max(0, s.x));
+      s.y = Math.min(1, Math.max(0, s.y));
+      v.x = p.x;
+      v.y = p.y;
+      zet(s);
+    },
+    einde: (p) => { delete vingers[p.id]; }
+  });
+
+  /* ---- Bewaren in het album ---- */
+  function bewaren() {
+    const f = Math.min(1, 1280 / Math.max(foto.naturalWidth, foto.naturalHeight));
+    const doek = document.createElement('canvas');
+    doek.width = Math.round(foto.naturalWidth * f);
+    doek.height = Math.round(foto.naturalHeight * f);
+    const c = doek.getContext('2d');
+    c.fillStyle = '#fff';
+    c.fillRect(0, 0, doek.width, doek.height);
+    c.drawImage(foto, 0, 0, doek.width, doek.height);
+    stickers.forEach((s) => {
+      const m = s.m * doek.width;
+      c.save();
+      c.translate(s.x * doek.width, s.y * doek.height);
+      c.rotate(s.hoek * Math.PI / 180);
+      c.drawImage(s.img, -m / 2, -m / 2, m, m);
+      c.restore();
+    });
+    bewaar.disabled = true;
+    Kit.album.bewaar(doek, 'tekening').then(() => {
+      Kit.geluid.goed();
+      bewaar.innerHTML = Kit.icoon('vink');
+    }, () => Kit.geluid.mis()).then(() => setTimeout(() => {
+      bewaar.disabled = false;
+      bewaar.innerHTML = Kit.icoon('bewaar');
+    }, 1200));
+  }
+
+  Kit.bijDraaien(schik);
+  kiesFoto();
+</script>
+</body>
+</html>

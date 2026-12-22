@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Waar is de…</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="../../kit/kit.css">
+<style>
+  :root { --vloer: #e6efc9; }
+  .dier { position: absolute; border: 6px solid #fff; border-radius: 22px; background: #fffdf6; box-shadow: 0 4px 0 rgba(23, 50, 77, 0.2); }
+  .dier img { display: block; width: 90%; height: 90%; margin: 5%; pointer-events: none; }
+  .dier.goed { border-color: var(--geel); background: #fff3c4; }
+  .dier.fout { opacity: 0.35; }
+  .voorbeeld { width: 52px; height: 52px; }
+  .voorbeeld img { width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<div class="balk"></div>
+<div class="veld">
+  <div class="vol" id="spel"></div>
+</div>
+
+<script src="../../kit/kit.js"></script>
+<script>
+  const spel = document.getElementById('spel');
+  const ROEP = {
+    kat: 'miauw', hond: 'woef woef', koe: 'boe', varken: 'knor knor', kikker: 'kwaak kwaak', leeuw: 'grrrauw',
+    uil: 'oehoe', schaap: 'bèèè', vogel: 'tjiep tjiep', beer: 'brom brom'
+  };
+  const DIEREN = Object.keys(ROEP).map(Kit.ding);
+  const RONDES = 8;
+  let kaarten = [], doel = null, aantal = 0, ronde = 0, klok, vul;
+
+  const nogEens = Kit.knop('rond verborgen', 'Nog eens zeggen', Kit.icoon('geluid'), () => vraag());
+  // Zonder stem of met het geluid uit: laat zien welk dier je zoekt.
+  const voorbeeld = Kit.maak('div', 'voorbeeld verborgen');
+  document.querySelector('.balk').appendChild(nogEens);
+  document.querySelector('.balk').appendChild(voorbeeld);
+
+  function vraag() {
+    if (doel) Kit.zeg('Waar is ' + doel.lid + ' ' + doel.naam + '? ' + ROEP[doel.id] + '!');
+  }
+
+  function stop() {
+    clearTimeout(klok);
+    doel = null;
+    kaarten = [];
+    spel.innerHTML = '';
+    nogEens.classList.add('verborgen');
+    voorbeeld.classList.add('verborgen');
+  }
+
+  function begin(n) {
+    aantal = n;
+    ronde = 0;
+    vul = Kit.voortgang(RONDES);
+    nieuweRonde();
+  }
+
+  function nieuweRonde() {
+    const vorig = doel;
+    stop();
+    const keus = Kit.schud(DIEREN).slice(0, aantal);
+    doel = Kit.schud(keus.filter((d) => d !== vorig))[0];
+    kaarten = keus.map((d) => {
+      const el = Kit.maak('button', 'dier', '<img src="' + d.src + '" alt="">');
+      el.setAttribute('aria-label', d.naam);
+      el.addEventListener('click', () => kies(d, el));
+      spel.appendChild(el);
+      return el;
+    });
+    nogEens.classList.toggle('verborgen', !Kit.kanZeggen());
+    voorbeeld.classList.toggle('verborgen', Kit.kanZeggen());
+    voorbeeld.innerHTML = '<img src="' + doel.src + '" alt="' + doel.naam + '">';
+    schik();
+    vraag();
+  }
+
+  function kies(d, el) {
+    if (!doel) return;
+    if (d !== doel) {
+      Kit.geluid.mis();
+      el.classList.add('fout');
+      Kit.zeg('Dat is ' + d.lid + ' ' + d.naam);
+      return;
+    }
+    el.classList.add('goed', 'hup');
+    Kit.geluid.goed();
+    Kit.zeg('Ja! ' + ROEP[d.id]);
+    doel = null;
+    vul(++ronde);
+    klok = setTimeout(() => {
+      if (ronde === RONDES) Kit.feest(() => begin(aantal));
+      else nieuweRonde();
+    }, 1600);
+  }
+
+  function schik() {
+    const r = Kit.raster(kaarten.length, spel.clientWidth - 16, spel.clientHeight - 16, 260);
+    const m = r.maat * 0.9;
+    kaarten.forEach((el, i) => {
+      const p = r.plek(i);
+      el.style.width = el.style.height = m + 'px';
+      el.style.left = 8 + p.x - m / 2 + 'px';
+      el.style.top = 8 + p.y - m / 2 + 'px';
+    });
+  }
+  Kit.bijDraaien(schik);
+
+  const plaat = (n, m) => '<span class="rijtje">' + DIEREN.slice(0, n).map((d) => '<img src="' + d.src + '" alt="" width="' + m + '">').join('') + '</span>';
+  Kit.keuzes([
+    { label: 'Drie dieren', kleur: '#00875a', html: plaat(3, 50), doe: () => begin(3) },
+    { label: 'Zes dieren', kleur: '#1565a9', html: plaat(6, 36), doe: () => begin(6) }
+  ], stop);
+</script>
+</body>
+</html>

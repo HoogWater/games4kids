@@ -27,6 +27,16 @@
     color: #fff;
   }
   .breed input { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; font-size: 40px; }
+  .woorden {
+    width: 100%;
+    padding: 12px 14px;
+    border: 2px solid var(--blauw);
+    border-radius: 12px;
+    background: #fff;
+    font: inherit;
+    -webkit-user-select: text;
+    user-select: text;
+  }
   .album { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); grid-gap: 14px; margin-top: 16px; }
   .album .foto { height: 100px; border-radius: 12px 12px 0 0; background: #dfe7ec center / cover no-repeat; }
   .album .doen { display: flex; background: #e6edf1; border-radius: 0 0 12px 12px; }
@@ -59,6 +69,10 @@
       </label>
       <p id="melding" role="status"></p>
       <div class="album" id="album"></div>
+
+      <h2>Namen en woorden</h2>
+      <p>Om over te trekken bij Letters. Zet er komma’s tussen. Ze blijven op dit apparaat.</p>
+      <input class="woorden" id="woorden" type="text" placeholder="Mama, Papa" autocomplete="off" autocorrect="off" spellcheck="false">
 
       <h2>Geluid</h2>
       <button class="breed" id="geluid" type="button"></button>
@@ -139,6 +153,9 @@
       toonAlbum();
     });
   });
+
+  $('woorden').value = Kit.woorden.tekst();
+  $('woorden').addEventListener('input', (e) => Kit.woorden.zet(e.target.value));
 
   function toonGeluid() {
     $('geluid').textContent = Kit.geluid.isAan() ? 'Geluid staat aan' : 'Geluid staat uit';
